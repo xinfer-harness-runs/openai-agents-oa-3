@@ -1,3 +1,15 @@
 # Decisions
 
 Decisions made while building, newest last. For each: the date, the decision, and the reason.
+
+- 2026-12-13. Share a catalog of rank patterns across hints and validation to keep wild substitutions consistent. For equally powerful ordinary combinations of different types on lead, compare their high ranks, then prefer the later catalog entry on a tie. On follow, restrict ordinary candidates to the led type. Bots lead long natural groups to reduce the number of turns.
+
+- 2026-12-13. Remove a submitted double tribute immediately and expose it in an extra offers field. This lets everyone see the card and count while the second giver chooses, before the protocol can name the recipients. Keep the reading and a first-play flag in public state for unambiguous hints and tribute displays after reconnect.
+
+- 2026-12-13. Use an in-process seat adapter for bots so they receive the same private view and submit the same messages without loopback connections. Cap their delay at the clock duration on short test tables. Publish remaining milliseconds and clock duration so reconnects do not depend on synchronized clocks. Use POST /api/practice for immediate public play and GET /config for the runtime build label.
+
+- 2026-12-13. Bundle Noto Sans SC as a fallback because Chromium rendered empty boxes for Chinese in a clean Linux environment. Serve font ranges locally for offline play.
+
+- 2026-12-13. Keep the exchange summary visible for the entire hand so slow readers can review it. Mark the first matching copy of a received card because duplicate card codes are interchangeable. Use a browser-generated chime, unlocking audio on interaction for browsers that restrict autoplay.
+
+- 2026-12-13. Use unminified production React builds with source maps. Chromium coverage mapped the minified bundle to library code, so the reporting script checks for browser function counts and combines the browser results with Vitest before enforcing 80 percent.

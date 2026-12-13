@@ -1,0 +1,152 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { WebSocketServer, WebSocket } from "ws";
+import { MemoryStore, Table, type Store } from "./table.js";
+import { deck, ranks } from "./rules/cards.js";
+
+const validDeck = (cards: unknown) =>
+  Array.isArray(cards) &&
+  cards.length === 108 &&
+  cards.every((c) => typeof c === "string") &&
+  JSON.stringify(cards.toSorted()) === JSON.stringify(deck().sort());
+export function createApp(
+  testMode = false,
+  label = "",
+  store: Store = new MemoryStore(),
+) {
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url!, "http://localhost").pathname;
+    const json = (status: number, data: unknown = {}) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(data));
+    };
+    if (path.startsWith("/test/") && !testMode) return json(404);
+    try {
+      if (req.method === "GET") {
+        if (path === "/health") return json(200, { ok: true });
+        if (path === "/config") return json(200, { label });
+        if (/^\/fonts\/noto-sans-sc-[a-z0-9-]+\.woff2$/.test(path)) {
+          res.setHeader("Content-Type", "font/woff2");
+          return res.end(await readFile("dist" + path));
+        }
+        if (path === "/main.js" || path === "/main.css") {
+          const data = await readFile("dist" + path);
+          res.setHeader(
+            "Content-Type",
+            path.endsWith("js") ? "text/javascript" : "text/css",
+          );
+          return res.end(data);
+        }
+        if (path === "/" || path === "/about" || path.startsWith("/play/")) {
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          return res.end(
+            '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guandan</title><link rel="stylesheet" href="/main.css"></head><body><div id="root"></div><script src="/main.js"></script></body></html>',
+          );
+        }
+      }
+      if (req.method !== "POST") return json(404);
+      let body = "";
+      req.setEncoding("utf8");
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 32000) return json(413);
+      }
+      const data = JSON.parse(body || "{}");
+      if (path === "/api/practice") {
+        const t = new Table(
+          {
+            seats: ["open", "bot", "bot", "bot"],
+            displayName: String(data.displayName ?? "")
+              .trim()
+              .slice(0, 32),
+          },
+          false,
+        );
+        store.add(t);
+        t.start();
+        return json(201, { tableId: t.id, seatToken: t.tokens[0] });
+      }
+      if (path === "/test/tables") {
+        const {
+          seats,
+          levels,
+          deck,
+          firstLeader,
+          levelTeam,
+          clockSeconds,
+          botDelayMs,
+        } = data;
+        if (
+          !Array.isArray(seats) ||
+          seats.length !== 4 ||
+          !seats.every((s) => ["open", "bot"].includes(s)) ||
+          (levels !== undefined &&
+            (!Array.isArray(levels) ||
+              levels.length !== 2 ||
+              !levels.every((l) => ranks.includes(l)))) ||
+          (deck !== undefined && !validDeck(deck)) ||
+          ![undefined, 0, 1, 2, 3].includes(firstLeader) ||
+          ![undefined, 0, 1].includes(levelTeam) ||
+          (clockSeconds !== undefined &&
+            (!Number.isFinite(clockSeconds) || clockSeconds <= 0)) ||
+          (botDelayMs !== undefined &&
+            (!Number.isFinite(botDelayMs) || botDelayMs < 0))
+        )
+          return json(400);
+        const t = new Table(data, true);
+        store.add(t);
+        return json(201, {
+          tableId: t.id,
+          matchId: t.matchId,
+          seatTokens: t.tokens,
+        });
+      }
+      const match = path.match(/^\/test\/tables\/([^/]+)\/(deck|start)$/);
+      const t = match && store.get(match[1]);
+      if (!t?.manual) return json(404);
+      if (match![2] === "start") return json(t.start() ? 200 : 409);
+      if (!validDeck(data.deck)) return json(400);
+      t.nextDeck = data.deck;
+      json(200);
+    } catch {
+      return json(400);
+    }
+  });
+  const ws = new WebSocketServer({ server, path: "/ws", maxPayload: 65536 });
+  const sockets = new Map<string, WebSocket>();
+  ws.on("connection", (socket, req) => {
+    socket.on("error", () => socket.terminate());
+    const token =
+      new URL(req.url!, "http://localhost").searchParams.get("token") ?? "";
+    const found = store.findSeat(token);
+    if (!found) return socket.close(4003);
+    const [t, seat] = found;
+    sockets.get(token)?.close(4001);
+    sockets.set(token, socket);
+    const send = (data: unknown) => {
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify(data));
+    };
+    t.listeners.set(seat, send);
+    send(t.view(seat));
+    socket.on("close", () => {
+      if (sockets.get(token) === socket) {
+        sockets.delete(token);
+        t.listeners.delete(seat);
+      }
+    });
+    socket.on("message", (raw) => {
+      if (sockets.get(token) !== socket) return;
+      let action: unknown;
+      try {
+        action = JSON.parse(raw.toString());
+      } catch {
+        action = null;
+      }
+      const code = t.receive(seat, action);
+      if (code) send({ type: "error", code, message: code });
+    });
+  });
+  server.on("close", () => store.stop());
+  return server;
+}

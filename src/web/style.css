@@ -1,0 +1,278 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --felt: #174b40;
+  --gold: #edc781;
+  --paper: #fffdf5;
+  --line: #d9d7c7;
+  color: #26382f;
+  background: #f5f3e9;
+  font:
+    16px "Avenir Next",
+    "Segoe UI",
+    Arial,
+    "Noto Sans SC Variable",
+    sans-serif;
+}
+body,
+h1,
+h2 {
+  margin: 0;
+}
+h1,
+h2,
+.brand {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+a,
+button,
+input {
+  color: inherit;
+}
+nav,
+.brand {
+  display: flex;
+  align-items: center;
+}
+nav {
+  height: 64px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 3%;
+  gap: 24px;
+  font-size: 15px;
+}
+nav a {
+  text-underline-offset: 4px;
+}
+.brand {
+  margin-right: auto;
+  text-decoration: none;
+  font-size: 26px;
+  gap: 10px;
+  font-weight: bold;
+  letter-spacing: -1px;
+}
+.brand b {
+  background: var(--felt);
+  color: var(--gold);
+  border-radius: 8px;
+  width: 34px;
+  text-align: center;
+  line-height: 34px;
+}
+small {
+  font:
+    13px "Segoe UI",
+    sans-serif;
+  color: #6b6e68;
+  letter-spacing: 0;
+}
+button,
+input {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 9px;
+  padding: 10px 17px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:enabled:hover {
+  filter: brightness(0.95);
+}
+nav button {
+  background: none;
+  font-size: 14px;
+  padding: 7px 14px;
+}
+.gold {
+  background: var(--gold);
+  border-color: transparent;
+  color: #26382f;
+}
+.home {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-evenly;
+  min-height: max(550px, calc(100svh - 144px));
+  margin: clamp(14px, 3vw, 56px);
+  background:
+    radial-gradient(ellipse at 75% 50%, #2b6b5859, transparent 60%), var(--felt);
+  border-radius: 22px;
+  outline: 1px solid #edc781aa;
+  outline-offset: -12px;
+  color: var(--paper);
+  padding: 60px 4vw;
+  overflow: hidden;
+}
+.intro,
+.fan {
+  width: 50%;
+  max-width: 640px;
+}
+.intro {
+  padding-left: 3vw;
+}
+.intro h1 {
+  font-size: clamp(60px, 8.3vw, 134px);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+.subtitle {
+  color: var(--gold);
+  font-size: 30px;
+  margin-top: 10px;
+  letter-spacing: 5px;
+}
+.intro p {
+  font-size: 20px;
+  line-height: 1.55;
+  max-width: 385px;
+  margin: 24px 0 32px;
+}
+form {
+  width: min(100%, 360px);
+}
+label {
+  font-size: 14px;
+  font-weight: bold;
+}
+input,
+form button {
+  width: 100%;
+  height: 50px;
+  font-size: 16px;
+}
+input {
+  display: block;
+  margin: 9px 0 14px;
+  color: #26382f;
+  font-weight: 400;
+}
+.fan {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-size: min(1.5vw, 21px);
+  isolation: isolate;
+}
+.paper {
+  grid-area: 1/1;
+  width: 11.2em;
+  aspect-ratio: 0.7;
+  display: grid;
+  place-items: center;
+  color: #172e30;
+  background: var(--paper);
+  box-shadow:
+    0 0.7em 1.6em #031c1970,
+    inset 0 0 0 1px #0001;
+  border-radius: 0.7em;
+  position: relative;
+  transform: translate(-57%, 6%) rotate(-21deg);
+}
+.paper span {
+  font:
+    bold 1.65em/0.91 Georgia,
+    serif;
+  text-align: center;
+  position: absolute;
+  top: 0.39em;
+  left: 0.29em;
+}
+.paper span:last-child {
+  inset: auto 0.29em 0.39em auto;
+  transform: rotate(180deg);
+}
+.paper:nth-child(2) {
+  color: #b93035;
+  transform: translateY(-6%) rotate(-4deg);
+}
+.paper strong {
+  font:
+    6.7em/1 Georgia,
+    serif;
+}
+.paper:nth-child(2) strong {
+  font-size: 4.6em;
+  line-height: 1.23;
+}
+.paper:last-child {
+  transform: translate(58%, 5%) rotate(15deg);
+}
+article {
+  width: min(90%, 760px);
+  margin: 55px auto 90px;
+  line-height: 1.72;
+  font-size: 18px;
+}
+article h1 {
+  font-size: clamp(39px, 6vw, 68px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+article h2 {
+  border-top: 1px solid var(--line);
+  margin-top: 32px;
+  padding-top: 22px;
+  font-size: 32px;
+}
+@media (max-width: 760px) {
+  nav {
+    height: 50px;
+    padding: 0 14px;
+    gap: 14px;
+    font-size: 14px;
+  }
+  nav button {
+    padding: 6px 10px;
+  }
+  .brand {
+    font-size: 21px;
+    gap: 7px;
+  }
+  .brand b {
+    width: 28px;
+    line-height: 28px;
+  }
+  small {
+    font-size: 11px;
+  }
+  .home {
+    flex-direction: column;
+    gap: 40px;
+    padding: 52px 30px 42px;
+    outline-offset: -8px;
+  }
+  .intro,
+  .fan {
+    width: 100%;
+    padding: 0;
+  }
+  .fan {
+    font-size: min(2.27vw, 12px);
+  }
+  .intro h1 {
+    font-size: min(15vw, 80px);
+  }
+  .subtitle {
+    font-size: 22px;
+    margin-top: 5px;
+  }
+  .intro p {
+    font-size: 17px;
+    margin: 18px 0 23px;
+  }
+  article {
+    margin-top: 32px;
+    font-size: 16px;
+  }
+}
+:lang(zh-CN):is(h1, h2, .brand) {
+  font-family: Georgia, "Noto Sans SC Variable", serif;
+}
