@@ -92,6 +92,9 @@ export class Table {
   private get settings() {
     return this.current.settings;
   }
+  private get botDelay() {
+    return this.settings.botDelayMs ?? 800;
+  }
   private get clock() {
     return this.settings.clockSeconds ?? 30;
   }
@@ -213,7 +216,7 @@ export class Table {
       if (this.timers.has(seat)) continue;
       const bot = !this.tokens[seat];
       const delay = bot
-        ? Math.min(this.settings.botDelayMs ?? 800, this.clock * 1000)
+        ? Math.min(this.botDelay, this.clock * 1000)
         : this.clock * 1000;
       this.timers.set(
         seat,
@@ -239,10 +242,11 @@ export class Table {
     }
     const timer = this.timers.get(seat);
     if (this.settings.seats[seat] === "model") {
-      const answer = await ask(
-        this.settings.aiModel ?? process.env.AI_MODEL ?? "",
-        v,
-      );
+      // The timer is capped at the deadline and can wake just before it.
+      const answer =
+        this.botDelay >= this.clock * 1000
+          ? null
+          : await ask(this.settings.aiModel ?? process.env.AI_MODEL ?? "", v);
       if (
         answer &&
         Date.now() < this.deadline &&
