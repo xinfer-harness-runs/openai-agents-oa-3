@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+import { Table } from "../../src/table";
 import { expect, test, afterEach } from "vitest";
 import { base, post, table, start } from "../fixture";
 import { WebSocket } from "ws";
@@ -88,3 +90,40 @@ test("play alongside three bots until a match finishes", async () => {
   }
   throw Error("match stalled");
 }, 20000);
+test("double tribute preserves the second deadline and cancels the first giver timer", async () => {
+  const a = await table({ clockSeconds: 0.25, deck: deck() });
+  const cs = a.seatTokens.map(connect);
+  const states = () => Promise.all(cs.map((c) => c.get()));
+  await states();
+  await start(a.tableId);
+  let views = await states();
+  while (views[0].phase === "play") {
+    const { turn, trick } = views[0];
+    cs[turn].send(
+      trick.top
+        ? { type: "pass" }
+        : { type: "play", cards: [views[turn].hand[0]] },
+    );
+    views = await states();
+  }
+  expect(views[0].finished).toEqual([0, 2, 3, 1]);
+  const future = deck().sort((a, b) => Number(b === "BJ") - Number(a === "BJ"));
+  await post("/test/tables/" + a.tableId + "/deck", { deck: future });
+  await start(a.tableId);
+  views = await states();
+  const actions = vi.spyOn(Table.prototype, "receive");
+  cs[3].send({ type: "tribute", card: views[3].eligible[0] });
+  views = await states();
+  expect(views[0].pending).toEqual([1]);
+  views = await states();
+  expect(views[0].timeout).toEqual({ seat: 1, action: "tribute" });
+  expect(actions.mock.calls.map((call) => call[0])).toEqual([3, 1]);
+  actions.mockRestore();
+  const low = views[0].eligible[0];
+  views = await states();
+  expect(views[0].timeout).toEqual({ seat: 0, action: "returnTribute" });
+  views = await states();
+  expect(views[0].tribute.exchanges[0].returned).toBe(low);
+  expect(views[0].turn).toBe(1);
+  expect(views[0].cardsLeft).toEqual([27, 27, 27, 27]);
+});

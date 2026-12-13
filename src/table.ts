@@ -95,6 +95,10 @@ export class Table {
     const sameExchange =
       (before === "tribute" || before === "returnTribute") &&
       before === this.game.state.phase;
+    if (sameExchange) {
+      clearTimeout(this.timers.get(seat));
+      this.timers.delete(seat);
+    }
     this.changed(timeout, sameExchange);
   }
   stop() {
