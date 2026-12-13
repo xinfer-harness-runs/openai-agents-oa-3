@@ -141,6 +141,9 @@ update replicas set cpu=1 where copy='local-1'`);
     const played = await state(playing);
     process.kill(b.pid, "SIGKILL");
     const killed = Date.now();
+    // The reconnect can arrive before the failed owner's lease has expired.
+    const early = await state(connect(proxy, 1, next));
+    expect(early.turn).toBe(1);
     await expect
       .poll(
         async () =>

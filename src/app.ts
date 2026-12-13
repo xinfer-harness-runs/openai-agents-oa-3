@@ -228,6 +228,7 @@ export async function createApp(
           ? url.searchParams.get("id")
           : await store.seat(token);
       const owner = id && (await store.owner(id));
+      if (id && !owner) return client.destroy();
       if (owner && owner.node !== store.node)
         return tunnel(req, client, head, owner.address);
       const table =
@@ -253,7 +254,7 @@ export async function createApp(
         }
         if (url.pathname !== "/ws") return socket.close(4003);
         const t = table;
-        if (id && !owner) return socket.terminate();
+
         if (!t) return socket.close(4003);
         const seat = t.tokens.indexOf(token);
         if (seat < 0) return socket.close(4003);

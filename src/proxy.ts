@@ -87,9 +87,17 @@ export function proxy(local?: string[]) {
     send(address, true);
   });
   server.on("upgrade", (req, socket, head) => {
-    const address = pick(req.url!);
-    if (!address) return socket.destroy();
-    tunnel(req, socket, head, address);
+    socket.on("error", () => socket.destroy());
+    const deadline = performance.now() + 7000;
+    function attempt() {
+      if (socket.destroyed) return;
+      if (performance.now() > deadline) return socket.destroy();
+      const address = pick(req.url!);
+      const retry = () => setTimeout(attempt, 350 + Math.random() * 300);
+      if (!address) return retry();
+      tunnel(req, socket, head, address, retry);
+    }
+    attempt();
   });
   let closed = false;
   let timer: NodeJS.Timeout;

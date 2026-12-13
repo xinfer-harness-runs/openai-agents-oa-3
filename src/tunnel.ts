@@ -7,21 +7,28 @@ export function tunnel(
   client: Duplex,
   head: Buffer,
   address: string,
+  retry?: () => void,
 ) {
   const upstream = request("http://" + address, {
     path: req.url,
     headers: req.headers,
     agent: false,
   });
-  client.on("error", () => client.destroy());
-  client.on("close", () => upstream.destroy());
-  upstream.on("error", () => client.destroy());
+  const abort = () => upstream.destroy();
+  client.once("close", abort);
+  let open = false;
+  upstream.on("error", () => {
+    client.off("close", abort);
+    if (!client.destroyed && !open && retry) retry();
+    else client.destroy();
+  });
   upstream.on("response", (res) => {
     res.destroy();
     client.destroy();
   });
   upstream.setTimeout(2500, () => upstream.destroy());
   upstream.on("upgrade", (res, peer, extra) => {
+    open = true;
     peer.setTimeout(0);
     peer.on("error", () => peer.destroy());
     peer.on("close", () => client.destroy());
