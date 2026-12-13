@@ -41,6 +41,11 @@ test.each([1280, 390])("home and guide at %i pixels", async (width) => {
     ),
   ).toBeGreaterThan(0);
   await page.getByRole("textbox", { name: "Display name" }).fill("Jo");
+  expect(
+    await page
+      .getByRole("heading")
+      .evaluate((el) => getComputedStyle(el).fontFamily),
+  ).toMatch(/Georgia, (("[^"]*[Ss]erif[^"]*"|"Times New Roman"), )?serif/);
   expect((await page.getByRole("navigation").boundingBox())?.height).toBe(
     width === 390 ? 50 : 64,
   );
@@ -139,7 +144,11 @@ test("overdue lead stays with player on reload and clears after play", async () 
   const t = await table({ clockSeconds: 1 });
   await start(t.tableId);
   await page.goto(base + "/play/" + t.tableId + "?token=" + t.seatTokens[0]);
+  await button("Hint").click();
   await page.getByRole("alert").waitFor();
+  expect(
+    await region("your hand").getByRole("button", { pressed: true }).count(),
+  ).toBeGreaterThan(0);
   await page.reload();
   expect(await page.getByRole("alert").innerText()).toMatch(/^Time is up/);
   expect(await page.getByRole("timer").innerText()).toBe("0");

@@ -96,7 +96,7 @@ function useSeat() {
         const view: View = state;
         disconnect(false);
         setError(false);
-        select([]);
+        if (view.timeout?.action !== "wait") select([]);
         deadline = Date.now() + view.remainingMs;
         countdown();
         update(view);

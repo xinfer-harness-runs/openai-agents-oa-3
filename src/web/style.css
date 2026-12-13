@@ -23,7 +23,7 @@ h2 {
 h1,
 h2,
 .brand {
-  font-family: Georgia, "Noto Sans SC Variable", serif;
+  font-family: Georgia, serif;
   font-weight: normal;
 }
 a,
@@ -272,4 +272,7 @@ article h2 {
     margin-top: 32px;
     font-size: 16px;
   }
+}
+:lang(zh-CN):is(h1, h2, .brand) {
+  font-family: Georgia, "Noto Sans SC Variable", serif;
 }
