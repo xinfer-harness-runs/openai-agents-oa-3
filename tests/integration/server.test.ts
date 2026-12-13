@@ -117,7 +117,11 @@ test("double tribute preserves the second deadline and cancels the first giver t
   expect(views[0].pending).toEqual([1]);
   views = await states();
   expect(views[0].timeout).toEqual({ seat: 1, action: "tribute" });
-  expect(actions.mock.calls.map((call) => call[0])).toEqual([3, 1]);
+  expect(
+    actions.mock.calls
+      .filter((_, index) => actions.mock.contexts[index].id === a.tableId)
+      .map((call) => call[0]),
+  ).toEqual([3, 1]);
   actions.mockRestore();
   const low = views[0].eligible[0];
   views = await states();
