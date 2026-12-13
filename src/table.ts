@@ -1,10 +1,12 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { Game, allowed, type State } from "./rules/game.js";
-import { deck, hint } from "./rules/cards.js";
+import { ask, suggested, fallback } from "./model.js";
+import { deck } from "./rules/cards.js";
 
 export interface Settings {
   seats: (string | { userId: string })[];
   names?: (string | null)[];
+  aiModel?: string;
   levels?: string[];
   levelTeam?: number;
   firstLeader?: number;
@@ -221,7 +223,7 @@ export class Table {
   }
   // Automated seats see the same projection as connected players and submit
   // messages to the same validator. A waiting leader has no synthetic play.
-  private automate(v: View, bot: boolean) {
+  private async automate(v: View, bot: boolean) {
     const { seat, phase } = v;
     if (phase === "play" && !bot && !v.trick.top) {
       void this.receive(
@@ -232,19 +234,35 @@ export class Table {
       );
       return;
     }
-    const cards =
-      bot && phase === "play" ? hint(v.hand, v.handLevel!, v.reading) : [];
-    const action =
-      phase === "play"
-        ? cards.length
-          ? { type: "play", cards }
-          : { type: "pass" }
-        : { type: phase, card: v.eligible[0] };
-    this.receive(
+    const timer = this.timers.get(seat);
+    if (this.settings.seats[seat] === "model") {
+      const answer = await ask(
+        this.settings.aiModel ?? process.env.AI_MODEL ?? "",
+        v,
+      );
+      if (
+        answer &&
+        Date.now() < this.deadline &&
+        !(await this.receive(seat, answer, null, timer))
+      )
+        return;
+      const action = fallback(v);
+      await this.receive(
+        seat,
+        action,
+        v.phase === "play" && !v.trick.top
+          ? null
+          : { seat, action: action.type },
+        timer,
+      );
+      return;
+    }
+    const action = bot ? suggested(v) : fallback(v);
+    await this.receive(
       seat,
       action,
       bot ? null : { seat, action: action.type },
-      this.timers.get(seat),
+      timer,
     );
   }
 }

@@ -19,3 +19,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Normalize email addresses to lowercase, hash passwords with asynchronous salted scrypt, and store digests of random bearer tokens and codes. Use separate counters for confirmation and reset so reset requests cannot confirm an unverified account. Lock the account when consuming a code to keep retries and session revocation atomic.
 
 - 2026-12-13. Use a locked lobby row to allocate seats and start the game with the same seat tokens. GET /api/tables/<id> gives members and invitees a lobby view with only their own token. Store every invitation for the rolling email limit and group by table for the newest-first list. Use current ratings under ordered row locks at settlement, so concurrent finishes cannot overwrite each other.
+
+- 2026-12-13. Count the AI delay toward the turn clock. Treat an unconfigured model, provider failure or malformed answer like an illegal move to keep play moving. A pending timer identifies the exact turn, so stale work cannot act in a later trick.
