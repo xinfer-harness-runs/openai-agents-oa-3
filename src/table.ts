@@ -3,7 +3,8 @@ import { Game, allowed, type State } from "./rules/game.js";
 import { deck, hint } from "./rules/cards.js";
 
 export interface Settings {
-  seats: string[];
+  seats: (string | { userId: string })[];
+  names?: (string | null)[];
   levels?: string[];
   levelTeam?: number;
   firstLeader?: number;
@@ -38,6 +39,7 @@ function shuffle() {
 export interface Snapshot {
   id: string;
   matchId: string;
+  ratingChanges?: { userId: string; before: number; after: number }[];
   settings: Settings;
   manual: boolean;
   tokens: (string | null)[];
@@ -52,15 +54,17 @@ export class Table {
   private tail = Promise.resolve();
   private stopped = false;
   static initial(settings: Settings, manual: boolean): Snapshot {
+    const game = new Game(settings.levels, settings.levelTeam);
+    if (!manual) game.start(shuffle(), randomInt(4));
     return {
       settings,
       manual,
       id: randomUUID(),
       matchId: randomUUID(),
       tokens: settings.seats.map((kind) =>
-        kind === "bot" ? null : randomUUID(),
+        kind === "bot" || kind === "model" ? null : randomUUID(),
       ),
-      game: new Game(settings.levels, settings.levelTeam),
+      game,
       nextDeck: settings.deck,
       timeout: null,
     };
@@ -151,7 +155,7 @@ export class Table {
         giving && s.pending.includes(seat)
           ? allowed(hand, s.handLevel!, s.phase === "returnTribute")
           : [],
-      displayName: this.settings.displayName,
+      displayName: this.settings.names?.[seat] ?? this.settings.displayName,
     };
   }
 

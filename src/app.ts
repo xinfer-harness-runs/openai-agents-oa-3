@@ -1,3 +1,4 @@
+import { Rooms } from "./rooms.js";
 import { Accounts, emailEnabled, siteKey, normalize } from "./accounts.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -17,6 +18,7 @@ export async function createApp(
 ) {
   await store.init();
   const accounts = new Accounts(store);
+  const rooms = new Rooms(store, accounts);
   let stopping = false;
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, "http://localhost").pathname;
@@ -37,6 +39,8 @@ export async function createApp(
         : undefined;
       if (protectedApi && !user) return json(401);
       if (req.method === "GET") {
+        if (/^\/api\/(tables\/|matches\/|invitations$)/.test(path))
+          return await rooms.read(path, user, json);
         if (path === "/health") return json(200, { ok: true });
         if (path === "/config")
           return json(200, {
@@ -90,16 +94,25 @@ export async function createApp(
       }
       const data = JSON.parse(body || "{}");
       if (publicApi) return await accounts.handle(path.slice(5), data, json);
+      if (path.startsWith("/api/tables"))
+        return await rooms.write(
+          path,
+          user,
+          data,
+          (req.headers["x-forwarded-proto"] === "https" ? "https" : "http") +
+            "://" +
+            req.headers.host,
+          json,
+        );
       if (path === "/api/practice") {
         const t = await store.create(
           {
-            seats: ["open", "bot", "bot", "bot"],
+            seats: [{ userId: user.id }, "bot", "bot", "bot"],
             displayName: user.name,
           },
           false,
         );
 
-        await t.start();
         return json(201, { tableId: t.id, seatToken: t.tokens[0] });
       }
       if (path === "/test/tables") {
@@ -115,7 +128,11 @@ export async function createApp(
         if (
           !Array.isArray(seats) ||
           seats.length !== 4 ||
-          !seats.every((s) => ["open", "bot"].includes(s)) ||
+          !seats.every(
+            (s) =>
+              ["open", "bot", "model"].includes(s) ||
+              typeof s?.userId === "string",
+          ) ||
           (levels !== undefined &&
             (!Array.isArray(levels) ||
               levels.length !== 2 ||
@@ -127,6 +144,16 @@ export async function createApp(
             (!Number.isFinite(clockSeconds) || clockSeconds <= 0)) ||
           (botDelayMs !== undefined &&
             (!Number.isFinite(botDelayMs) || botDelayMs < 0))
+        )
+          return json(400);
+        const ids = seats.filter((s) => s.userId).map((s) => s.userId);
+        if (
+          ids.length &&
+          (
+            await store.db.query("select id from players where id=any($1)", [
+              ids,
+            ])
+          ).rowCount !== ids.length
         )
           return json(400);
         const t = await store.create(data, true);
