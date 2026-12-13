@@ -1,3 +1,4 @@
+import { Play } from "./Play.js";
 import "@fontsource-variable/noto-sans-sc";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -143,7 +144,13 @@ function App() {
         <a href="/about">{zh ? "关于" : "About"}</a>
         <button onClick={() => set(!zh)}>{zh ? "English" : "中文"}</button>
       </nav>
-      {location.pathname === "/about" ? <About zh={zh} /> : <Home zh={zh} />}
+      {location.pathname === "/about" ? (
+        <About zh={zh} />
+      ) : location.pathname.startsWith("/play/") ? (
+        <Play zh={zh} />
+      ) : (
+        <Home zh={zh} />
+      )}
     </>
   );
 }

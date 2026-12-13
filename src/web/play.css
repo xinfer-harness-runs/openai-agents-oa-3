@@ -1,0 +1,310 @@
+.game {
+  width: min(1140px, 98%);
+  margin: auto;
+}
+.game header,
+.identity,
+.actions,
+.played,
+.clock,
+.face {
+  display: flex;
+  align-items: center;
+}
+.game header {
+  height: 54px;
+  gap: 20px;
+  font-size: 15px;
+}
+.game header strong {
+  margin-left: auto;
+  font-size: 18px;
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  padding: 6px 10px;
+  min-width: 66px;
+  font-weight: bold;
+}
+.clock span:first-child {
+  font-size: 20px;
+}
+.felt {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 92px);
+  gap: 5px;
+  padding: 14px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse, #236554, var(--felt));
+  color: var(--paper);
+  outline: 1px solid #edc78166;
+  outline-offset: -6px;
+}
+.seat {
+  border: 1px solid #fff2;
+  background: #00281f47;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.s0 {
+  grid-area: 3/2;
+}
+.s1 {
+  grid-area: 2/3;
+}
+.s2 {
+  grid-area: 1/2;
+}
+.s3 {
+  grid-area: 2/1;
+}
+.medal {
+  grid-area: 2/2;
+  align-self: center;
+  text-align: center;
+  color: var(--gold);
+  font:
+    22px Georgia,
+    serif;
+}
+.medal b {
+  font-size: 30px;
+}
+.active {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.active strong,
+.place {
+  color: var(--gold);
+}
+.identity {
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.identity strong:first-letter {
+  text-transform: uppercase;
+}
+.identity span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.nickname {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 38%;
+}
+.played {
+  height: 54px;
+  justify-content: center;
+  gap: 3px;
+  font-weight: bold;
+}
+.place {
+  margin-right: 3px;
+}
+.mini,
+.hand button {
+  background: var(--paper);
+  color: #111;
+  box-shadow: 0 2px 3px #0002;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.mini {
+  width: 27px;
+  min-width: 0;
+  height: 43px;
+  font-size: 16px;
+  border-radius: 4px;
+}
+.face {
+  flex-direction: column;
+  line-height: 1;
+  font-weight: bold;
+}
+.face b {
+  font-size: 0.42em;
+  line-height: 2;
+}
+.red {
+  color: #be2739;
+}
+.actions {
+  justify-content: center;
+  gap: 10px;
+  height: 64px;
+}
+.actions button {
+  width: 112px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+.hand {
+  height: 168px;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-auto-rows: 68px;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #e9e8dc;
+}
+.hand button {
+  font-size: 24px;
+  position: relative;
+  padding: 0;
+}
+.hand .wild {
+  border: 2px solid #d49c33;
+}
+.hand .received {
+  box-shadow: 0 0 0 3px #2380bd;
+}
+.hand button[aria-pressed="true"] {
+  background: #ffdb93;
+  border-color: #906414;
+  transform: translateY(-6px);
+}
+.exchange {
+  margin: 8px auto;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.notices {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 66px;
+  max-width: 94vw;
+  width: max-content;
+  color: #fff;
+  pointer-events: none;
+}
+.notices div {
+  background: #893b25;
+  padding: 8px 14px;
+  border-radius: 8px;
+  box-shadow: 0 3px 12px #0002;
+}
+@media (max-width: 1050px) {
+  .felt {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .s0,
+  .s2 {
+    grid-column: 1/3;
+    width: 50%;
+    justify-self: center;
+  }
+  .s1 {
+    grid-column: 2;
+  }
+  .medal {
+    grid-area: 1/1;
+    justify-self: start;
+  }
+  .hand {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    height: 226px;
+    grid-auto-rows: 62px;
+  }
+}
+@media (max-width: 680px) {
+  .game {
+    width: calc(100% - 12px);
+  }
+  .game header {
+    font-size: 12px;
+    gap: 6px;
+    height: 49px;
+  }
+  .game header strong {
+    font-size: 13px;
+    text-align: right;
+  }
+  .clock {
+    padding: 4px 6px;
+    min-width: 46px;
+    gap: 3px;
+  }
+  .clock span:first-child {
+    font-size: 15px;
+  }
+  .felt {
+    padding: 9px 4px;
+    outline-offset: -3px;
+    gap: 4px;
+    grid-template-rows: repeat(3, 88px);
+  }
+  .medal {
+    font-size: 14px;
+    margin-left: 12px;
+  }
+  .medal b {
+    font-size: 18px;
+  }
+  .seat {
+    padding: 5px 3px;
+  }
+  .identity {
+    font-size: 12px;
+    gap: 3px;
+    padding: 0 3px;
+  }
+  .nickname {
+    max-width: 33%;
+  }
+  .played {
+    gap: 1px;
+    font-size: 13px;
+  }
+  .mini {
+    font-size: 13px;
+    width: 21px;
+    height: 36px;
+    border-radius: 3px;
+  }
+  .mini .face b {
+    font-size: 5px;
+  }
+  .place {
+    font-size: 11px;
+    margin-right: 0;
+  }
+  .actions {
+    height: 57px;
+  }
+  .actions button {
+    width: 28%;
+    padding: 9px;
+  }
+  .hand {
+    height: 250px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: 52px;
+    padding: 8px 5px;
+    gap: 8px;
+  }
+  .hand button {
+    font-size: 20px;
+  }
+  .exchange {
+    font-size: 13px;
+  }
+  .notices {
+    top: 52px;
+    font-size: 13px;
+  }
+}
