@@ -1,3 +1,4 @@
+import { VoiceRelay } from "./voice.js";
 import { Rooms } from "./rooms.js";
 import { Accounts, emailEnabled, siteKey, normalize } from "./accounts.js";
 import { createServer } from "node:http";
@@ -181,7 +182,8 @@ export async function createApp(
       return json(400);
     }
   });
-  const ws = new WebSocketServer({ server, path: "/ws", maxPayload: 65536 });
+  const voice = new VoiceRelay(store);
+  const ws = new WebSocketServer({ server, maxPayload: 65536 });
   const sockets = new Map<string, WebSocket>();
   ws.on("connection", (socket, req) => {
     socket.on("error", () => socket.terminate());
@@ -193,8 +195,15 @@ export async function createApp(
       else socket.ping();
     }, 15000);
     socket.on("close", () => clearInterval(heartbeat));
-    const token =
-      new URL(req.url!, "http://localhost").searchParams.get("token") ?? "";
+    const url = new URL(req.url!, "http://localhost");
+    const token = url.searchParams.get("token") ?? "";
+    if (url.pathname === "/voice") {
+      void voice
+        .join(socket, url.searchParams.get("id") ?? "", token)
+        .catch(() => socket.terminate());
+      return;
+    }
+    if (url.pathname !== "/ws") return socket.close(4003);
     const found = store.findSeat(token);
     if (!found) return socket.close(4003);
     const [t, seat] = found;
