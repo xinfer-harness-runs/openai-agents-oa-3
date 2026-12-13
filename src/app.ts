@@ -226,10 +226,11 @@ export async function createApp(
     });
   });
   return Object.assign(server, {
-    async shutdown() {
+    async shutdown(drainMs = 0) {
       stopping = true;
       for (const socket of ws.clients) socket.terminate();
       await store.stop();
+      if (drainMs) await new Promise((resolve) => setTimeout(resolve, drainMs));
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   });

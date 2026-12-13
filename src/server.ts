@@ -6,5 +6,5 @@ const server = await createApp(
 server.listen(Number(process.env.PORT ?? 3000));
 process.once("SIGTERM", () => {
   setTimeout(() => process.exit(1), 9500).unref();
-  void server.shutdown();
+  void server.shutdown(1000);
 });

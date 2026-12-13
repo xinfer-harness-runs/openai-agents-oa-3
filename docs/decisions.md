@@ -25,3 +25,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Group 2 moves display name entry from home to sign-up. Exercise that input on the new page in the group 1 browser journeys and sign in before practice, preserving the layout and table checks. After registration or password reset, direct the player to sign-in. Keep the bearer token in browser storage for reloads and invitation links.
 
 - 2026-12-13. Poll invitations every three seconds and the waiting room every 800 milliseconds. This keeps changes visible without opening a second socket protocol. Send seated players to their own play links when the match starts.
+
+- 2026-12-13. Keep the HTTP listener open for one second after draining the store on SIGTERM. A child process test showed even a health probe after 80 ms missed the 503 response when the database closed immediately.
