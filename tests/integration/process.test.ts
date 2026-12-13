@@ -1,3 +1,4 @@
+import { setCapacity } from "../capacity";
 import { test, expect } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
@@ -43,6 +44,8 @@ test("SIGKILL restores a committed hand and SIGTERM exposes unhealthy status bef
     JSON.parse((await once(ws, "message"))[0].toString());
   try {
     await launch();
+    await admin.query("set search_path=" + schema);
+    await setCapacity(admin);
     const table = await (
       await fetch(base + "/test/tables", {
         method: "POST",

@@ -1,3 +1,4 @@
+import { setCapacity } from "../capacity";
 import { test, expect } from "vitest";
 import pg from "pg";
 import { spawn } from "node:child_process";
@@ -60,9 +61,7 @@ test("pnpm cluster routes seats, avoids a busy copy and survives owner death", a
       await call(proxy, "/api/users/" + user.userId, undefined, user.token);
       players.push(user);
     }
-    await db.query(`create function mark_busy() returns trigger language plpgsql as $$ begin new.cpu=1;return new;end $$;
-create trigger simulate before update on replicas for each row when (new.copy='local-1') execute function mark_busy();
-update replicas set cpu=1 where copy='local-1'`);
+    await setCapacity(db, "local-1");
     const t = await call(
       a.base,
       "/test/tables",
@@ -134,6 +133,7 @@ update replicas set cpu=1 where copy='local-1'`);
       201,
     );
     const nextPath = "/test/tables/" + next.tableId;
+    expect(await call(proxy, nextPath)).toEqual({ copy: "local-2" });
     await call(proxy, nextPath + "/start", {});
     const playing = connect(proxy, 0, next);
     const deal = await state(playing);
