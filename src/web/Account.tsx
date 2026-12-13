@@ -194,6 +194,14 @@ export function Controls({ zh }: { zh: boolean }) {
         <a href="/signup">{zh ? "注册" : "Sign up"}</a>
       </div>
     );
+  async function create() {
+    try {
+      const { tableId } = await api("tables", { private: true });
+      location.assign("/tables/" + tableId);
+    } catch {
+      fail(true);
+    }
+  }
   async function practice() {
     try {
       const result = await api("practice", {});
@@ -206,6 +214,9 @@ export function Controls({ zh }: { zh: boolean }) {
     <div className="controls">
       <button className="gold" onClick={practice}>
         {zh ? "和三个机器人开一桌" : "Start a table with three bots"}
+      </button>
+      <button className="outline" onClick={create}>
+        {zh ? "创建私人牌桌" : "Create private table"}
       </button>
       {failed && (
         <p role="alert">

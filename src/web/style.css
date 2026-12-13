@@ -341,3 +341,60 @@ article h2 {
 button:disabled {
   cursor: default;
 }
+.outline {
+  background: transparent;
+  border-color: #fffdf5ad;
+}
+.outline:hover {
+  background: #ffffff12;
+}
+.invites {
+  margin: clamp(14px, 3vw, 56px);
+  padding-bottom: 28px;
+}
+.invites h2 {
+  font-size: 34px;
+}
+.invites ul,
+.lobby ul {
+  list-style: none;
+  padding: 0;
+}
+.invites ul {
+  min-height: 1px;
+  margin: 0;
+}
+.invites li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.invites a {
+  color: var(--felt);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+.lobby ul,
+.fill {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 24px;
+}
+.lobby li {
+  display: grid;
+  gap: 6px;
+  background: #eaf0e8;
+  border-radius: 10px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.lobby button:not(.gold) {
+  background: #f5f3e9;
+}
+.lobby button:disabled {
+  opacity: 0.6;
+}
+.fill button {
+  padding: 10px 6px;
+  font-size: 15px;
+}

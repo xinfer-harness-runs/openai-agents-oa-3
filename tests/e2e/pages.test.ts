@@ -1,3 +1,4 @@
+import { account } from "../fixture";
 import { writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import {
@@ -280,3 +281,66 @@ test("email confirmation and password reset on a bilingual phone", async () => {
     vi.unstubAllEnvs();
   }
 });
+test("two invited players play alongside a model and a bot", async () => {
+  vi.stubEnv("AI_MODEL", "fake");
+  const guest = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  page.setDefaultTimeout(6500);
+  guest.setDefaultTimeout(6500);
+  try {
+    const [a, b] = await Promise.all([account("Jo"), account("Sam")]);
+    for (const [p, player] of [
+      [page, a],
+      [guest, b],
+    ] as const) {
+      await p.addInitScript(
+        (token) => (localStorage.token = token),
+        player.token,
+      );
+      await p.goto(base);
+      await p.getByRole("list", { name: "Invitations" }).waitFor();
+    }
+    await button("Create private table").click();
+    await page.getByLabel("Invite by email").fill(b.email);
+    await button("Invite").click();
+    await guest.getByRole("link", { name: "Jo", exact: true }).click();
+    await guest.getByRole("button", { name: "中文" }).click();
+    await guest.getByRole("button", { name: "加入", exact: true }).click();
+    await page.getByRole("list", { name: "seats" }).getByText("Sam").waitFor();
+    await button("Add AI player").click();
+    await page.getByText("AI player", { exact: true }).waitFor();
+    await button("Add bot").click();
+    await page.getByText("bot", { exact: true }).waitFor();
+    await button("Start match").click();
+    await guest.getByRole("region", { name: "我的手牌" }).waitFor();
+    await region("your hand").waitFor();
+    const active = await Promise.race([
+      page
+        .getByText("Your turn", { exact: true })
+        .waitFor()
+        .then(() => page),
+      guest
+        .getByText("轮到你出牌", { exact: true })
+        .waitFor()
+        .then(() => guest),
+    ]);
+    const btn = (en: string, cn: string) =>
+      active.getByRole("button", {
+        name: active === guest ? cn : en,
+        exact: true,
+      });
+    await btn("Hint", "提示").click();
+    const move = (await btn("Play", "出牌").isEnabled())
+      ? btn("Play", "出牌")
+      : btn("Pass", "过");
+    await move.click();
+    await active
+      .locator("button:disabled")
+      .filter({ hasText: active === guest ? "提示" : "Hint" })
+      .waitFor();
+  } finally {
+    await guest.close();
+    vi.unstubAllEnvs();
+  }
+}, 20000);

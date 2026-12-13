@@ -1,3 +1,4 @@
+import { Room, Invitations } from "./Room.js";
 import { Account, Controls, type Config } from "./Account.js";
 import { Play } from "./Play.js";
 import "@fontsource-variable/noto-sans-sc";
@@ -113,16 +114,22 @@ function App() {
         <a href="/about">{zh ? "关于" : "About"}</a>
         <button onClick={() => set(!zh)}>{zh ? "English" : "中文"}</button>
       </nav>
-      {["/signin", "/signup", "/forgot-password"].includes(
-        location.pathname,
-      ) ? (
+      {location.pathname.startsWith("/tables/") ? (
+        config && <Room zh={zh} config={config} />
+      ) : ["/signin", "/signup", "/forgot-password"].includes(
+          location.pathname,
+        ) ? (
         config && <Account zh={zh} config={config} />
       ) : location.pathname === "/about" ? (
         <About zh={zh} />
       ) : location.pathname.startsWith("/play/") ? (
         <Play zh={zh} />
       ) : (
-        <Home zh={zh} />
+        <>
+          {" "}
+          <Home zh={zh} />
+          {localStorage.token && <Invitations zh={zh} />}
+        </>
       )}
     </>
   );

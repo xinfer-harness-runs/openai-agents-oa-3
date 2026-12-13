@@ -82,6 +82,7 @@ export async function createApp(
           ["/", "/about", "/signup", "/signin", "/forgot-password"].includes(
             path,
           ) ||
+          path.startsWith("/tables/") ||
           path.startsWith("/play/")
         ) {
           res.setHeader("Content-Type", "text/html; charset=utf-8");
