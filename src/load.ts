@@ -17,6 +17,21 @@ function sample() {
       time,
     };
   }
+  if (process.env.CONTAINERIZED && existsSync(root + "cpu/cpu.cfs_quota_us")) {
+    const quota = Number(read("cpu/cpu.cfs_quota_us"));
+    const cores =
+      quota > 0
+        ? quota / Number(read("cpu/cpu.cfs_period_us"))
+        : availableParallelism();
+    return {
+      total: time * cores,
+      used: Number(read("cpuacct/cpuacct.usage")) / 1e6,
+      memory:
+        Number(read("memory/memory.usage_in_bytes")) /
+        Math.min(totalmem(), Number(read("memory/memory.limit_in_bytes"))),
+      time,
+    };
+  }
   const times = cpus().map((c) => c.times);
   const used = times.reduce((s, t) => s + t.user + t.nice + t.sys + t.irq, 0);
   return {

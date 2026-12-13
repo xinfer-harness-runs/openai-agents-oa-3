@@ -46,3 +46,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Use a two-stage Node 22 build for both services, a named Postgres volume and a loopback-only port for the proxy. The host can terminate TLS with Caddy while the local stack works without certificates. Default model seats to the offline adapter so the default setup needs no credentials.
 
 - 2026-12-13. Give proxied reads a one-second inactivity deadline and retry on a healthy peer. A SIGSTOP test showed that merely removing the silent endpoint from discovery leaves existing requests stuck. Explicitly flag a draining response so the proxy can safely retry it without retrying a genuine capacity refusal.
+
+- 2026-12-13. Support both Linux cgroup layouts because a host using the older CPU accounting controller reports nanoseconds and exposes memory limits separately. Verify both with the same five-second load trace.
