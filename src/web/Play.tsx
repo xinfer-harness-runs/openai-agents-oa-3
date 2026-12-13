@@ -320,7 +320,7 @@ export function Play({ zh }: { zh: boolean }) {
             >
               <div className="identity">
                 <strong>{who(i)}</strong>
-                {i === 0 && v.displayName && (
+                {i === seat && v.displayName && (
                   <span className="nickname">{v.displayName}</span>
                 )}
                 <span>

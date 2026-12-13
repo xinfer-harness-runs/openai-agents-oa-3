@@ -27,3 +27,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Poll invitations every three seconds and the waiting room every 800 milliseconds. This keeps changes visible without opening a second socket protocol. Send seated players to their own play links when the match starts.
 
 - 2026-12-13. Keep the HTTP listener open for one second after draining the store on SIGTERM. A child process test showed even a health probe after 80 ms missed the 503 response when the database closed immediately.
+
+- 2026-12-13. Save Chromium coverage before leaving each tested account or lobby page. Sampling only at the end missed already executed code from earlier documents. Keep the existing coverage threshold and source set.

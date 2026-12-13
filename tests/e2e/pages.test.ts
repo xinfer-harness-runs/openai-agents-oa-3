@@ -19,12 +19,20 @@ afterAll(() => browser.close());
 beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.setDefaultTimeout(2200);
-  await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  await page.coverage.startJSCoverage();
 });
+async function beforeNavigation() {
+  // Save the current document's counters before Chromium unloads it.
+  await capture();
+  await page.coverage.startJSCoverage({ resetOnNavigation: false });
+}
 const executions: unknown[] = [];
-afterEach(async () => {
+async function capture() {
   for (const script of await page.coverage.stopJSCoverage())
     if (script.url.endsWith("/main.js")) executions.push(script.functions);
+}
+afterEach(async () => {
+  await capture();
   await page.close();
 });
 afterAll(() =>
@@ -55,6 +63,7 @@ test.each([1280, 390])("home and guide at %i pixels", async (width) => {
     width === 390 ? 50 : 64,
   );
   expect(await page.getByRole("navigation").innerText()).toContain("oa-2");
+  await beforeNavigation();
   await page.getByRole("link", { name: "About" }).click();
   await page.getByRole("heading", { name: "About Guandan" }).waitFor();
   await button("中文").click();
@@ -76,10 +85,12 @@ test("practice starts from home with a visible hand", async () => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("textbox", { name: "Display name" }).fill("River");
+  await beforeNavigation();
   await button("Sign up").click();
   await button("Sign in").waitFor();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
+  await beforeNavigation();
   await button("Sign in").click();
   await button("Start a table with three bots").click();
   await region("your hand").waitFor();
@@ -266,6 +277,7 @@ test("email confirmation and password reset on a bilingual phone", async () => {
     await button("注册").click();
     await button("确认").waitFor();
     await page.getByLabel("验证码").fill(await code());
+    await beforeNavigation();
     await button("确认").click();
     await page.getByRole("link", { name: "忘记密码？" }).click();
     await button("English").click();
@@ -274,6 +286,7 @@ test("email confirmation and password reset on a bilingual phone", async () => {
     await button("Reset password").waitFor();
     await page.getByLabel("Code").fill(await code());
     await page.getByLabel("New password").fill("changed888");
+    await beforeNavigation();
     await button("Reset password").click();
     await button("Sign in").waitFor();
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
@@ -301,6 +314,7 @@ test("two invited players play alongside a model and a bot", async () => {
       await p.goto(base);
       await p.getByRole("list", { name: "Invitations" }).waitFor();
     }
+    await beforeNavigation();
     await button("Create private table").click();
     await page.getByLabel("Invite by email").fill(b.email);
     await button("Invite").click();
@@ -312,8 +326,12 @@ test("two invited players play alongside a model and a bot", async () => {
     await page.getByText("AI player", { exact: true }).waitFor();
     await button("Add bot").click();
     await page.getByText("bot", { exact: true }).waitFor();
+    await beforeNavigation();
     await button("Start match").click();
     await guest.getByRole("region", { name: "我的手牌" }).waitFor();
+    expect(
+      await guest.getByRole("region", { name: "我", exact: true }).innerText(),
+    ).toContain("Sam");
     await region("your hand").waitFor();
     const active = await Promise.race([
       page
