@@ -50,3 +50,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Support both Linux cgroup layouts because a host using the older CPU accounting controller reports nanoseconds and exposes memory limits separately. Verify both with the same five-second load trace.
 
 - 2026-12-13. Retry an interrupted WebSocket handshake at the proxy with jitter for up to seven seconds, only before the upgrade succeeds. The load run recovered all seats, but thousands of client retries arrived before takeover. Holding the handshake lets even a program that reconnects immediately get its state without another attempt.
+
+- 2026-12-13. Isolate in-process tests from the runner's load. Simulating saturated CPU reproduced the reported table creation failures and the missing Mute button. Supply controlled readings to fixture stores, verify placement at 80% and rejection just above it, and run test files serially to keep Chromium and password hashing from competing with short turn clocks. Tests still run concurrent requests and processes within each scenario. Production and TEST_MODE servers retain the real sampler.

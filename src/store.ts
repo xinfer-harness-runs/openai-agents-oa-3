@@ -9,7 +9,10 @@ export class Store {
   readonly db: pg.Pool;
   private tables = new Map<string, Table>();
 
-  constructor(url = process.env.DATABASE_URL) {
+  constructor(
+    url = process.env.DATABASE_URL,
+    readonly load: Pick<Load, "cpu" | "memory" | "update"> = new Load(),
+  ) {
     if (!url) throw Error("DATABASE_URL is required");
     this.db = new pg.Pool({ connectionString: url, max: 10 });
   }
@@ -32,7 +35,6 @@ export class Store {
       client.release();
     }
   }
-  readonly load = new Load();
   readonly copy = process.env.COPY_NAME || hostname();
   private timer?: NodeJS.Timeout;
   node: string = randomUUID();

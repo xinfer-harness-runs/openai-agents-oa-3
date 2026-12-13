@@ -34,8 +34,9 @@ test("fewest tables first, exclude busy nodes, take over with a fresh turn and f
   await admin.connect();
   await admin.query("create schema " + schema);
   url.searchParams.set("options", "-c search_path=" + schema);
-  const a = new Store(url.href),
-    b = new Store(url.href);
+  const sensor = () => ({ cpu: 0.8, memory: 0.8, update() {} });
+  const a = new Store(url.href, sensor()),
+    b = new Store(url.href, sensor());
   try {
     await Promise.all([a.init(), b.init()]);
     const settings = {
@@ -43,6 +44,7 @@ test("fewest tables first, exclude busy nodes, take over with a fresh turn and f
       firstLeader: 0,
       clockSeconds: 30,
     };
+    expect(await a.health()).toMatchObject({ cpu: 0.8, memory: 0.8 });
     const tables = await Promise.all(
       Array.from({ length: 8 }, () => a.create(settings, true)),
     );
@@ -54,10 +56,12 @@ test("fewest tables first, exclude busy nodes, take over with a fresh turn and f
     const game = await first.local(tables[0].id);
     await game.start();
     const card = game.view(0).hand[0];
-    await a.db.query("update replicas set cpu=1 where node=$1", [first.node]);
+    first.load.cpu = 0.801;
+    await first.refresh();
     const extra = await a.create(settings, true);
     expect((await b.owner(extra.id)).node).toBe(second.node);
-    await a.db.query("update replicas set memory=1");
+    second.load.memory = 0.801;
+    await second.refresh();
     await expect(a.create(settings, true)).rejects.toThrow(/busy/);
     await a.db.query("update replicas set expires=now() where node=$1", [
       first.node,

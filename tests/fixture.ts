@@ -16,7 +16,10 @@ beforeAll(async () => {
 });
 export async function restart() {
   await app?.shutdown();
-  app = await createApp(true, "OA-2", new Store(url.href));
+  // Browser work and password hashing also consume the runner's CPU.
+  // These scenarios require a server with room for another table.
+  const store = new Store(url.href, { cpu: 0.2, memory: 0.3, update() {} });
+  app = await createApp(true, "OA-2", store);
   app.listen(0, "127.0.0.1");
   await once(app, "listening");
   base = "http://127.0.0.1:" + app.address().port;
