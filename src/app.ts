@@ -71,6 +71,10 @@ export async function createApp(
           res.setHeader("Content-Type", "font/woff2");
           return res.end(await readFile("dist" + path));
         }
+        if (path === "/capture.js") {
+          res.setHeader("Content-Type", "text/javascript");
+          return res.end(await readFile("dist/web/capture.js"));
+        }
         if (path === "/main.js" || path === "/main.css") {
           const data = await readFile("dist" + path);
           res.setHeader(

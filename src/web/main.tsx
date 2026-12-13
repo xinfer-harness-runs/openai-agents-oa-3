@@ -1,3 +1,4 @@
+import { Voice, useRoomVoice } from "./Voice.js";
 import { Room, Invitations } from "./Room.js";
 import { Account, Controls, type Config } from "./Account.js";
 import { Play } from "./Play.js";
@@ -91,6 +92,7 @@ function Home({ zh }: { zh: boolean }) {
   );
 }
 function App() {
+  const voice = useRoomVoice();
   const [zh, set] = useState(localStorage.language === "zh-CN");
   const [config, build] = useState<Config>();
   const label = config?.label.toLowerCase();
@@ -104,7 +106,7 @@ function App() {
     document.title = zh ? "掼蛋" : "Guandan";
   }, [zh]);
   return (
-    <>
+    <Voice.Provider value={voice}>
       <nav>
         <a href="/" className="brand">
           <b>♣</b>
@@ -131,7 +133,7 @@ function App() {
           {localStorage.token && <Invitations zh={zh} />}
         </>
       )}
-    </>
+    </Voice.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef, type FormEvent } from "react";
+import { Voice, MicAlert } from "./Voice.js";
+import { useContext, useEffect, useState, useRef, type FormEvent } from "react";
 export type Config = { siteKey: string; email: boolean; label: string };
 export type Props = { zh: boolean; config: Config };
 export const play = (id: string, token: string) =>
@@ -184,6 +185,9 @@ export function Account({ zh, config }: Props) {
   );
 }
 export function Controls({ zh }: { zh: boolean }) {
+  const voice = useContext(Voice);
+  const [roomVoice, choose] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [failed, fail] = useState(false);
   if (!localStorage.token)
     return (
@@ -195,11 +199,17 @@ export function Controls({ zh }: { zh: boolean }) {
       </div>
     );
   async function create() {
+    setCreating(true);
+    fail(false);
     try {
-      const { tableId } = await api("tables", { private: true });
-      location.assign("/tables/" + tableId);
+      const result = await voice.seat(roomVoice, () =>
+        api("tables", { private: true, roomVoice }),
+      );
+      if (result) voice.navigate("/tables/" + result.tableId);
     } catch {
       fail(true);
+    } finally {
+      setCreating(false);
     }
   }
   async function practice() {
@@ -212,12 +222,22 @@ export function Controls({ zh }: { zh: boolean }) {
   }
   return (
     <div className="controls">
-      <button className="gold" onClick={practice}>
+      <button className="gold" disabled={creating} onClick={practice}>
         {zh ? "和三个机器人开一桌" : "Start a table with three bots"}
       </button>
-      <button className="outline" onClick={create}>
+      <label className="voice-choice">
+        <input
+          type="checkbox"
+          disabled={creating}
+          checked={roomVoice}
+          onChange={(e) => choose(e.target.checked)}
+        />
+        {zh ? "房间语音" : "Room voice"}
+      </label>
+      <button className="outline" disabled={creating} onClick={create}>
         {zh ? "创建私人牌桌" : "Create private table"}
       </button>
+      <MicAlert zh={zh} />
       {failed && (
         <p role="alert">
           {zh

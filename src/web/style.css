@@ -388,7 +388,7 @@ button:disabled {
   padding: 14px;
   overflow-wrap: anywhere;
 }
-.lobby button:not(.gold) {
+.lobby button:not(.gold, [aria-pressed="true"]) {
   background: #f5f3e9;
 }
 .lobby button:disabled {
@@ -397,4 +397,64 @@ button:disabled {
 .fill button {
   padding: 10px 6px;
   font-size: 15px;
+}
+.voice-choice,
+.voice,
+.voice button,
+.voice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-choice {
+  cursor: pointer;
+}
+.voice-choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.voice {
+  background: #eff3ed;
+  border-radius: 12px;
+  padding: 8px;
+  margin: 14px auto;
+  font-size: 13px;
+  max-width: 420px;
+  color: var(--felt);
+}
+.game .voice {
+  margin: 6px auto 0;
+  border: 1px solid var(--line);
+}
+.voice button {
+  min-height: 36px;
+  padding: 8px 10px;
+  gap: 4px;
+}
+.voice button[aria-pressed="true"] {
+  background: #953e31;
+  color: white;
+}
+.voice label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.voice input[type="range"] {
+  margin: 0;
+  padding: 0;
+  height: 32px;
+  accent-color: var(--felt);
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.voice span {
+  width: 37px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

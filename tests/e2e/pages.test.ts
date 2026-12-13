@@ -315,6 +315,7 @@ test("two invited players play alongside a model and a bot", async () => {
       await p.getByRole("list", { name: "Invitations" }).waitFor();
     }
     await beforeNavigation();
+    await page.getByRole("checkbox", { name: "Room voice" }).uncheck();
     await button("Create private table").click();
     await page.getByLabel("Invite by email").fill(b.email);
     await button("Invite").click();
@@ -329,6 +330,7 @@ test("two invited players play alongside a model and a bot", async () => {
     await beforeNavigation();
     await button("Start match").click();
     await guest.getByRole("region", { name: "我的手牌" }).waitFor();
+    expect(await guest.getByRole("slider").count()).toBe(0);
     expect(
       await guest.getByRole("region", { name: "我", exact: true }).innerText(),
     ).toContain("Sam");

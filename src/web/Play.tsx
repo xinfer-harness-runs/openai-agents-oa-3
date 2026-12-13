@@ -1,3 +1,4 @@
+import { VoiceControls, MicAlert } from "./Voice.js";
 import { useEffect, useState, useRef } from "react";
 import type { View } from "../table.js";
 import { hint, weight } from "../rules/cards.js";
@@ -262,6 +263,8 @@ export function Play({ zh }: { zh: boolean }) {
   const pass = tr("Pass", "过");
   return (
     <main className="game">
+      <VoiceControls zh={zh} />
+      <MicAlert zh={zh} />
       <header>
         <div role="status" aria-label={tr("levels", "级别")}>
           {zh

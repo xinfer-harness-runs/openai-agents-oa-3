@@ -1,5 +1,6 @@
-import { useState, useEffect, type FormEvent } from "react";
-import { api, Check, fields, play, type Props } from "./Account.js";
+import { Voice, VoiceControls, MicAlert } from "./Voice.js";
+import { useContext, useState, useEffect, type FormEvent } from "react";
+import { api, Check, fields, type Props } from "./Account.js";
 interface Invitation {
   tableId: string;
   creatorName: string;
@@ -31,12 +32,14 @@ export function Invitations({ zh }: { zh: boolean }) {
   );
 }
 type Lobby = {
+  roomVoice: boolean;
   creator: boolean;
   started: boolean;
   seatToken: string | null;
   seats: ({ name?: string; kind: string } | null)[];
 };
 export function Room({ zh, config }: Props) {
+  const voice = useContext(Voice);
   const path = location.pathname.slice(1);
   const tr = (en: string, cn: string) => (zh ? cn : en);
   const [room, set] = useState<Lobby>();
@@ -46,7 +49,10 @@ export function Room({ zh, config }: Props) {
   async function load() {
     const next: Lobby = await api(path);
     if (next.started && next.seatToken)
-      play(path.split("/")[1], next.seatToken);
+      voice.navigate(
+        "/play/" + path.split("/")[1] + "?token=" + next.seatToken,
+        true,
+      );
     else set(next);
   }
   useEffect(() => {
@@ -61,7 +67,16 @@ export function Room({ zh, config }: Props) {
     setBusy(true);
     notify(0);
     try {
-      await api(path + "/" + route, data);
+      const request = () => api(path + "/" + route, data);
+      if (route === "join") {
+        if (
+          !(await voice.seat(!!room?.roomVoice, async () => ({
+            ...(await request()),
+            tableId: path.split("/")[1],
+          })))
+        )
+          return;
+      } else await request();
       await load();
       if (route === "invite") notify(200);
     } catch (e) {
@@ -98,6 +113,8 @@ export function Room({ zh, config }: Props) {
               </li>
             ))}
           </ul>
+          <VoiceControls zh={zh} />
+          <MicAlert zh={zh} />
           {room.started ? (
             <p>{tr("Match started", "比赛已开始")}</p>
           ) : room.creator ? (
