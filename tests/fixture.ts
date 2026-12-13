@@ -67,3 +67,36 @@ export function connect(token: string) {
     },
   };
 }
+
+export async function api(
+  path: string,
+  body?: object,
+  token = "",
+  status = 200,
+) {
+  const res = await fetch(base + "/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: "Bearer " + token },
+    body: JSON.stringify(body),
+  });
+  if (res.status !== status)
+    throw Error(path + " expected " + status + " received " + res.status);
+  return res.json();
+}
+export function credentials(displayName = "Jo") {
+  return {
+    email: crypto.randomUUID() + "@example.org",
+    password: "password1",
+    displayName,
+  };
+}
+export async function account(name?: string) {
+  const data = credentials(name);
+  await api("signup", data, "", 201);
+  return { ...data, ...(await api("signin", data)) };
+}
+export async function mail(email: string) {
+  return (
+    await fetch(base + "/test/emails?to=" + encodeURIComponent(email))
+  ).json();
+}

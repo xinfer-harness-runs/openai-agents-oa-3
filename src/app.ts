@@ -1,3 +1,4 @@
+import { Accounts, emailEnabled, siteKey, normalize } from "./accounts.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer, WebSocket } from "ws";
@@ -15,6 +16,7 @@ export async function createApp(
   store: Store = new Store(),
 ) {
   await store.init();
+  const accounts = new Accounts(store);
   let stopping = false;
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, "http://localhost").pathname;
@@ -25,9 +27,41 @@ export async function createApp(
     if (stopping) return json(503);
     if (path.startsWith("/test/") && !testMode) return json(404);
     try {
+      const publicApi =
+        /^\/api\/(signup|signup\/confirm|signin|password\/(forgot|reset))$/.test(
+          path,
+        );
+      const protectedApi = path.startsWith("/api/") && !publicApi;
+      const user = protectedApi
+        ? await accounts.session(req.headers.authorization)
+        : undefined;
+      if (protectedApi && !user) return json(401);
       if (req.method === "GET") {
         if (path === "/health") return json(200, { ok: true });
-        if (path === "/config") return json(200, { label });
+        if (path === "/config")
+          return json(200, {
+            label,
+            email: emailEnabled(),
+            siteKey: siteKey(),
+          });
+        if (path === "/test/emails" && process.env.EMAIL_PROVIDER === "test") {
+          const email = normalize(
+            new URL(req.url!, "http://localhost").searchParams.get("to"),
+          );
+          return json(
+            200,
+            accounts.messages.filter((m) => m.to === email),
+          );
+        }
+        if (path.startsWith("/api/users/")) {
+          const profile = (
+            await store.db.query(
+              'select id as "userId",name as "displayName",rating from players where id=$1',
+              [path.slice(11)],
+            )
+          ).rows[0];
+          return profile ? json(200, profile) : json(404);
+        }
         if (/^\/fonts\/noto-sans-sc-[a-z0-9-]+\.woff2$/.test(path)) {
           res.setHeader("Content-Type", "font/woff2");
           return res.end(await readFile("dist" + path));
@@ -55,13 +89,12 @@ export async function createApp(
         if (body.length > 32000) return json(413);
       }
       const data = JSON.parse(body || "{}");
+      if (publicApi) return await accounts.handle(path.slice(5), data, json);
       if (path === "/api/practice") {
         const t = await store.create(
           {
             seats: ["open", "bot", "bot", "bot"],
-            displayName: String(data.displayName ?? "")
-              .trim()
-              .slice(0, 32),
+            displayName: user.name,
           },
           false,
         );
