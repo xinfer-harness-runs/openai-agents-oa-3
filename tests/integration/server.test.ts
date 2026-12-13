@@ -1,33 +1,10 @@
 import { vi } from "vitest";
 import { Table } from "../../src/table";
-import { expect, test, afterEach } from "vitest";
+import { expect, test } from "vitest";
 import { base, post, table, start } from "../fixture";
-import { WebSocket } from "ws";
+import { connect } from "../fixture";
 import { once } from "node:events";
 import { deck, hint } from "../../src/rules/cards";
-const clients: WebSocket[] = [];
-afterEach(() => clients.splice(0).forEach((c) => c.close()));
-function connect(token: string) {
-  const socket = new WebSocket(
-    base.replace("http", "ws") + "/ws?token=" + token,
-  );
-  clients.push(socket);
-  const events: any[] = [];
-  let notify: () => void;
-  socket.on("message", (m) => {
-    events.push(JSON.parse(m.toString()));
-    notify?.();
-  });
-  return {
-    socket,
-    send: (data: any) =>
-      socket.send(typeof data === "string" ? data : JSON.stringify(data)),
-    async get() {
-      if (!events.length) await new Promise<void>((r) => (notify = r));
-      return events.shift();
-    },
-  };
-}
 test("health, independent tables, seat privacy, ordered errors and reconnect", async () => {
   expect(await (await fetch(base + "/health")).json()).toEqual({ ok: true });
   await once(connect("unknown").socket, "close");

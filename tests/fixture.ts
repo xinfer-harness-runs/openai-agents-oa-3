@@ -25,3 +25,29 @@ export const table = (options = {}) =>
     ...options,
   });
 export const start = (id: string) => post("/test/tables/" + id + "/start");
+
+import { WebSocket } from "ws";
+import { afterEach } from "vitest";
+const clients: WebSocket[] = [];
+afterEach(() => clients.splice(0).forEach((c) => c.close()));
+export function connect(token: string) {
+  const socket = new WebSocket(
+    base.replace("http", "ws") + "/ws?token=" + token,
+  );
+  clients.push(socket);
+  const events: any[] = [];
+  let notify: () => void;
+  socket.on("message", (m) => {
+    events.push(JSON.parse(m.toString()));
+    notify?.();
+  });
+  return {
+    socket,
+    send: (data: any) =>
+      socket.send(typeof data === "string" ? data : JSON.stringify(data)),
+    async get() {
+      if (!events.length) await new Promise<void>((r) => (notify = r));
+      return events.shift();
+    },
+  };
+}

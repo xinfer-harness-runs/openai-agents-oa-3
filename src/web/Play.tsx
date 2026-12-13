@@ -252,6 +252,7 @@ export function Play({ zh }: { zh: boolean }) {
     (e) => e.to === seat || e.from === seat,
   );
   const incoming = received?.to === seat ? received.card : received?.returned;
+  const marked = !v.started && incoming ? hand.indexOf(incoming) : -1;
   const places = v.started ? v.finished : (v.lastFinished ?? []);
   const pass = tr("Pass", "过");
   return (
@@ -379,11 +380,12 @@ export function Play({ zh }: { zh: boolean }) {
             key={i}
             className={
               (c === level + "H" ? "wild " : "") +
-              (!v.started && incoming === c && hand.indexOf(c) === i
-                ? "received"
-                : "")
+              (marked === i ? "received" : "")
             }
             aria-label={nameCard(c, zh)}
+            aria-description={
+              marked === i ? tr("Received", "收到的牌") : undefined
+            }
             aria-pressed={selected.includes(i)}
             disabled={giving && !v.eligible.includes(c)}
             onClick={() =>

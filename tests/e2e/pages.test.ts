@@ -147,3 +147,85 @@ test("overdue lead stays with player on reload and clears after play", async () 
   await button("Play").click();
   await page.getByRole("alert").waitFor({ state: "hidden" });
 });
+
+import { deck } from "../../src/rules/cards";
+import { connect, post } from "../fixture";
+test("give and return double tribute, including the received card marker", async () => {
+  const t = await table({ deck: deck() });
+  const cs = t.seatTokens.map(connect);
+  const states = () => Promise.all(cs.map((c) => c.get()));
+  await states();
+  await start(t.tableId);
+  let views = await states();
+  while (views[0].phase === "play") {
+    const { turn, trick } = views[0];
+    cs[turn].send(
+      trick.top
+        ? { type: "pass" }
+        : { type: "play", cards: [views[turn].hand[0]] },
+    );
+    views = await states();
+  }
+  const future = deck().sort((a, b) => Number(b === "BJ") - Number(a === "BJ"));
+  await post("/test/tables/" + t.tableId + "/deck", { deck: future });
+  await start(t.tableId);
+  views = await states();
+  const sit = (seat: number) =>
+    page.goto(base + "/play/" + t.tableId + "?token=" + t.seatTokens[seat]);
+  await sit(1);
+  expect(await status("tribute").innerText()).toContain("Give your highest");
+  await button("big joker").click();
+  await button("Play").click();
+  await region("you").getByRole("img", { name: "big joker" }).waitFor();
+  cs[3].send({ type: "tribute", card: views[3].eligible[0] });
+  await sit(0);
+  expect(await status("tribute").innerText()).toContain("Return a card");
+  expect(await region("you").innerText()).toContain("1st");
+  expect(await button("big joker").first().isDisabled()).toBe(true);
+  expect(
+    await region("your hand")
+      .locator('button[aria-description="Received"]')
+      .count(),
+  ).toBe(1);
+  await button("Hint").click();
+  await button("Play").click();
+  await region("you").getByRole("img").waitFor();
+  expect(await status("tribute").innerText()).toContain("returned");
+  await button("中文").click();
+  expect(await status("进贡").innerText()).toContain("还贡");
+});
+test("ten-card bomb stays readable on phone and desktop", async () => {
+  const pool = deck();
+  const bomb = pool.filter((c) => c.startsWith("10") || c === "2H");
+  const rest = pool.filter((c) => !bomb.includes(c));
+  const cards = pool.map((_, i) =>
+    i % 4 === 1 && bomb.length ? bomb.pop() : rest.pop(),
+  );
+  const t = await table({ deck: cards, firstLeader: 1 });
+  await start(t.tableId);
+  const c = connect(t.seatTokens[1]);
+  const view = await c.get();
+  c.send({ type: "play", cards: view.hand.slice(0, 10) });
+  expect((await c.get()).turn).toBe(2);
+  await page.goto(base + "/play/" + t.tableId + "?token=" + t.seatTokens[0]);
+  const side = region("next opponent");
+  await side.waitFor();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    const boxes = await side.getByRole("img").evaluateAll((els) =>
+      els.map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().toJSON();
+      }),
+    );
+    expect(boxes).toHaveLength(10);
+    const bounds = await side.boundingBox();
+    for (let i = 0; i < boxes.length; i++) {
+      expect(boxes[i].left).toBeGreaterThanOrEqual(
+        i ? boxes[i - 1].right : bounds.x,
+      );
+      expect(boxes[i].right).toBeLessThanOrEqual(bounds.x + bounds.width);
+    }
+  }
+});
