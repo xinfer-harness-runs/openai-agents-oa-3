@@ -95,3 +95,18 @@ test("four account clients earn one rating change each at A", async () => {
     );
   }
 });
+
+test("private voice defaults on and each choice survives restart", async () => {
+  const a = await account("Creator");
+  const create = (options: object) =>
+    api("tables", { private: true, ...options }, a.token, 201);
+  const on = await create({});
+  const off = await create({ roomVoice: false });
+  await restart();
+  for (const room of [on, off]) {
+    expect(Object.keys(room).sort()).toEqual(["seat", "seatToken", "tableId"]);
+    expect(
+      (await api("tables/" + room.tableId, undefined, a.token)).roomVoice,
+    ).toBe(room === on);
+  }
+});

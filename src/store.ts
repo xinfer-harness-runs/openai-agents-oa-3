@@ -33,6 +33,7 @@ export class Store {
  reset_code text,reset_until timestamptz,reset_tries integer default 0);
  create table if not exists sessions(token text primary key,player text references players(id));
  create table if not exists rooms(id text primary key,creator text references players(id),seats jsonb not null,started boolean default false);
+ alter table rooms add column if not exists voice boolean not null default false;
  create table if not exists invitations(seq bigserial primary key,room text references rooms(id),guest text references players(id),sent timestamptz);
  create unique index if not exists match_ids on games((snapshot->>'matchId'))`,
     );

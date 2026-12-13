@@ -60,6 +60,7 @@ export class Rooms {
     return reply(200, {
       creator,
       started: room.started,
+      roomVoice: room.voice,
       seatToken: own?.kind === "user" ? own.token : null,
       seats: seats.map((s) =>
         s?.kind === "user" ? { kind: s.kind, name: s.name } : s,
@@ -78,8 +79,13 @@ export class Rooms {
       const tableId = randomUUID(),
         host = member(user);
       await this.store.db.query(
-        "insert into rooms(id,creator,seats) values($1,$2,$3)",
-        [tableId, user.id, JSON.stringify([host, null, null, null])],
+        "insert into rooms(id,creator,seats,voice) values($1,$2,$3,$4)",
+        [
+          tableId,
+          user.id,
+          JSON.stringify([host, null, null, null]),
+          data.roomVoice !== false,
+        ],
       );
       return reply(201, { tableId, seat: 0, seatToken: host.token });
     }

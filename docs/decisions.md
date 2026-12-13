@@ -29,3 +29,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Keep the HTTP listener open for one second after draining the store on SIGTERM. A child process test showed even a health probe after 80 ms missed the 503 response when the database closed immediately.
 
 - 2026-12-13. Save Chromium coverage before leaving each tested account or lobby page. Sampling only at the end missed already executed code from earlier documents. Keep the existing coverage threshold and source set.
+
+- 2026-12-13. Store room voice on the private room. Existing rooms stay silent because their members never agreed to microphone use. New private tables opt in by default. Return the choice on the authenticated lobby read to keep creation and game messages unchanged.
