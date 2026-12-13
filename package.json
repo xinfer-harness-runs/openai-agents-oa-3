@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "test:unit": "vitest run tests/unit",
-    "build": "tsc && esbuild src/web/main.tsx --loader:.woff2=file --asset-names=fonts/[name] --log-level=warning --bundle --minify --outfile=dist/main.js",
+    "build": "tsc && esbuild src/web/main.tsx --loader:.woff2=file --asset-names=fonts/[name] --log-level=warning --bundle --sourcemap --define:process.env.NODE_ENV='\"production\"' --outfile=dist/main.js",
     "start": "node dist/server.js",
-    "test:all": "pnpm build && vitest run --coverage"
+    "test:all": "pnpm build && vitest run --coverage && node scripts/report.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "^5.3.2",
@@ -21,9 +21,13 @@
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "^3.2.7",
     "esbuild": "^0.28.2",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-report": "^3.0.1",
+    "istanbul-reports": "^3.2.0",
     "playwright": "^1.66.0",
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
+    "v8-to-istanbul": "^9.3.0",
     "vitest": "^3.2.7"
   }
 }

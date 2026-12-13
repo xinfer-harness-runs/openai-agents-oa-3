@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import {
   test,
@@ -16,8 +17,17 @@ afterAll(() => browser.close());
 beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.setDefaultTimeout(2200);
+  await page.coverage.startJSCoverage({ resetOnNavigation: false });
 });
-afterEach(() => page.close());
+const executions: unknown[] = [];
+afterEach(async () => {
+  for (const script of await page.coverage.stopJSCoverage())
+    if (script.url.endsWith("/main.js")) executions.push(script.functions);
+  await page.close();
+});
+afterAll(() =>
+  writeFileSync("dist/executions.json", JSON.stringify(executions)),
+);
 const button = (name: string) =>
   page.getByRole("button", { name, exact: true });
 test.each([1280, 390])("home and guide at %i pixels", async (width) => {
@@ -61,6 +71,8 @@ test.each([390, 1280])(
   "stable layout and a complete bot hand at %i",
   async (width) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    let revision = 0;
+    page.on("websocket", (ws) => ws.on("framereceived", () => revision++));
     const t = await table({
       seats: ["open", "bot", "bot", "bot"],
       botDelayMs: 20,
@@ -109,11 +121,14 @@ test.each([390, 1280])(
       const selected = await region("your hand")
         .getByRole("button", { pressed: true })
         .count();
+      const before = revision;
       await button(selected ? "Play" : "Pass").click();
-      await page.waitForFunction(
+      await expect.poll(() => revision).toBeGreaterThan(before);
+      await page.evaluate(
         () =>
-          document.querySelector('[aria-label="turn"]')?.textContent !==
-            "Your turn" || !document.querySelector("[aria-pressed=true]"),
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
       );
     }
     throw Error("hand did not end");

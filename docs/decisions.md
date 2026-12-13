@@ -11,3 +11,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Bundle Noto Sans SC as a fallback because Chromium rendered empty boxes for Chinese in a clean Linux environment. Serve font ranges locally for offline play.
 
 - 2026-12-13. Keep the exchange summary visible for the entire hand so slow readers can review it. Mark the first matching copy of a received card because duplicate card codes are interchangeable. Use a browser-generated chime, unlocking audio on interaction for browsers that restrict autoplay.
+
+- 2026-12-13. Use unminified production React builds with source maps. Chromium coverage mapped the minified bundle to library code, so the reporting script checks for browser function counts and combines the browser results with Vitest before enforcing 80 percent.
