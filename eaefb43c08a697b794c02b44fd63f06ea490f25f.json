@@ -1,0 +1,13 @@
+{
+  "commit": "eaefb43c08a697b794c02b44fd63f06ea490f25f",
+  "at": "2026-12-13T02:19:23.314Z",
+  "ok": false,
+  "steps": [
+    {
+      "step": "policy",
+      "ok": false,
+      "ms": 3997,
+      "detail": "docker compose config failed: compose file \"/home/sam/projects/harness-runs/openai-agents/oa-3-ci/compose.yaml\" is invalid: open /home/sam/projects/harness-runs/openai-agents/oa-3-ci/compose.yaml: no such file or directory"
+    }
+  ]
+}
