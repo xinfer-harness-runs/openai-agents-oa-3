@@ -12,6 +12,7 @@
     16px "Avenir Next",
     "Segoe UI",
     Arial,
+    "Noto Sans SC Variable",
     sans-serif;
 }
 body,
@@ -22,7 +23,7 @@ h2 {
 h1,
 h2,
 .brand {
-  font-family: Georgia, serif;
+  font-family: Georgia, "Noto Sans SC Variable", serif;
   font-weight: normal;
 }
 a,

@@ -7,3 +7,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Remove a submitted double tribute immediately and expose it in an extra offers field. This lets everyone see the card and count while the second giver chooses, before the protocol can name the recipients. Keep the reading and a first-play flag in public state for unambiguous hints and tribute displays after reconnect.
 
 - 2026-12-13. Use an in-process seat adapter for bots so they receive the same private view and submit the same messages without loopback connections. Cap their delay at the clock duration on short test tables. Publish remaining milliseconds and clock duration so reconnects do not depend on synchronized clocks. Use POST /api/practice for immediate public play and GET /config for the runtime build label.
+
+- 2026-12-13. Bundle Noto Sans SC as a fallback because Chromium rendered empty boxes for Chinese in a clean Linux environment. Serve font ranges locally for offline play.

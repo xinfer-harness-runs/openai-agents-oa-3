@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "test:unit": "vitest run tests/unit",
-    "build": "tsc && esbuild src/web/main.tsx --bundle --minify --outfile=dist/main.js",
+    "build": "tsc && esbuild src/web/main.tsx --loader:.woff2=file --asset-names=fonts/[name] --log-level=warning --bundle --minify --outfile=dist/main.js",
     "start": "node dist/server.js",
     "test:all": "pnpm build && vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.23.2"

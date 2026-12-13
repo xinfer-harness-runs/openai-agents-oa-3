@@ -1,3 +1,4 @@
+import "@fontsource-variable/noto-sans-sc";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { About } from "./About.js";

@@ -23,6 +23,13 @@ const button = (name: string) =>
 test.each([1280, 390])("home and guide at %i pixels", async (width) => {
   await page.setViewportSize({ width, height: 844 });
   await page.goto(base);
+  expect(
+    await page.evaluate(
+      async () =>
+        (await document.fonts.load('16px "Noto Sans SC Variable"', "掼蛋"))
+          .length,
+    ),
+  ).toBeGreaterThan(0);
   await page.getByRole("textbox", { name: "Display name" }).fill("Jo");
   expect((await page.getByRole("navigation").boundingBox())?.height).toBe(
     width === 390 ? 50 : 64,

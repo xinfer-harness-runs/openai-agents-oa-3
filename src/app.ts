@@ -25,6 +25,10 @@ export function createApp(
       if (req.method === "GET") {
         if (path === "/health") return json(200, { ok: true });
         if (path === "/config") return json(200, { label });
+        if (/^\/fonts\/noto-sans-sc-[a-z0-9-]+\.woff2$/.test(path)) {
+          res.setHeader("Content-Type", "font/woff2");
+          return res.end(await readFile("dist" + path));
+        }
         if (path === "/main.js" || path === "/main.css") {
           const data = await readFile("dist" + path);
           res.setHeader(
