@@ -73,6 +73,7 @@ function useSeat() {
       tick(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     const timer = setInterval(countdown, 150);
     const dismissals: number[] = [];
+    let attempts = 0;
     function connect() {
       const ws = new WebSocket(
         (location.protocol === "https:" ? "wss://" : "ws://") +
@@ -85,7 +86,10 @@ function useSeat() {
         if (disposed) return;
         disconnect(true);
         if (e.code !== 4001 && e.code !== 4003)
-          retry = window.setTimeout(connect, 900);
+          retry = window.setTimeout(
+            connect,
+            Math.min(6000, 300 * 2 ** attempts++) * (1 + Math.random() * 0.4),
+          );
       };
       ws.onmessage = (event) => {
         const state = JSON.parse(event.data);
@@ -94,6 +98,7 @@ function useSeat() {
           return;
         }
         const view: View = state;
+        attempts = 0;
         disconnect(false);
         setError(false);
         if (view.timeout?.action !== "wait") select([]);

@@ -2,14 +2,30 @@ import { afterAll, beforeAll } from "vitest";
 import { createApp } from "../src/app";
 import { once } from "node:events";
 export let base: string;
-let app: ReturnType<typeof createApp>;
+import { Store } from "../src/store";
+import pg from "pg";
+const url = new URL(process.env.DATABASE_URL!);
+const schema = "test_" + crypto.randomUUID().replaceAll("-", "");
+const admin = new pg.Client({ connectionString: url.href });
+url.searchParams.set("options", "-c search_path=" + schema);
+let app: Awaited<ReturnType<typeof createApp>>;
 beforeAll(async () => {
-  app = createApp(true, "OA-2");
+  await admin.connect();
+  await admin.query("create schema " + schema);
+  await restart();
+});
+export async function restart() {
+  await app?.shutdown();
+  app = await createApp(true, "OA-2", new Store(url.href));
   app.listen(0, "127.0.0.1");
   await once(app, "listening");
   base = "http://127.0.0.1:" + app.address().port;
+}
+afterAll(async () => {
+  await app?.shutdown();
+  await admin.query("drop schema " + schema + " cascade");
+  await admin.end();
 });
-afterAll(() => app?.close());
 export async function post(path: string, data = {}) {
   const res = await fetch(base + path, {
     method: "POST",

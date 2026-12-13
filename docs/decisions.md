@@ -13,3 +13,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Keep the exchange summary visible for the entire hand so slow readers can review it. Mark the first matching copy of a received card because duplicate card codes are interchangeable. Use a browser-generated chime, unlocking audio on interaction for browsers that restrict autoplay.
 
 - 2026-12-13. Use unminified production React builds with source maps. Chromium coverage mapped the minified bundle to library code, so the reporting script checks for browser function counts and combines the browser results with Vitest before enforcing 80 percent.
+
+- 2026-12-13. Serialize moves per table and commit complete JSONB snapshots before sending state. This preserves private rule counters across crashes and lets unrelated tables run concurrently. Restart pending turns with a fresh clock and clear previous timeout notices. Use isolated Postgres schemas per test suite to avoid touching existing accounts and games.

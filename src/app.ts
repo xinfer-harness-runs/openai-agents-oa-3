@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer, WebSocket } from "ws";
-import { MemoryStore, Table, type Store } from "./table.js";
+import { Store } from "./store.js";
 import { deck, ranks } from "./rules/cards.js";
 
 const validDeck = (cards: unknown) =>
@@ -9,17 +9,20 @@ const validDeck = (cards: unknown) =>
   cards.length === 108 &&
   cards.every((c) => typeof c === "string") &&
   JSON.stringify(cards.toSorted()) === JSON.stringify(deck().sort());
-export function createApp(
+export async function createApp(
   testMode = false,
   label = "",
-  store: Store = new MemoryStore(),
+  store: Store = new Store(),
 ) {
+  await store.init();
+  let stopping = false;
   const server = createServer(async (req, res) => {
     const path = new URL(req.url!, "http://localhost").pathname;
     const json = (status: number, data: unknown = {}) => {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
+    if (stopping) return json(503);
     if (path.startsWith("/test/") && !testMode) return json(404);
     try {
       if (req.method === "GET") {
@@ -53,7 +56,7 @@ export function createApp(
       }
       const data = JSON.parse(body || "{}");
       if (path === "/api/practice") {
-        const t = new Table(
+        const t = await store.create(
           {
             seats: ["open", "bot", "bot", "bot"],
             displayName: String(data.displayName ?? "")
@@ -62,8 +65,8 @@ export function createApp(
           },
           false,
         );
-        store.add(t);
-        t.start();
+
+        await t.start();
         return json(201, { tableId: t.id, seatToken: t.tokens[0] });
       }
       if (path === "/test/tables") {
@@ -93,8 +96,8 @@ export function createApp(
             (!Number.isFinite(botDelayMs) || botDelayMs < 0))
         )
           return json(400);
-        const t = new Table(data, true);
-        store.add(t);
+        const t = await store.create(data, true);
+
         return json(201, {
           tableId: t.id,
           matchId: t.matchId,
@@ -104,9 +107,9 @@ export function createApp(
       const match = path.match(/^\/test\/tables\/([^/]+)\/(deck|start)$/);
       const t = match && store.get(match[1]);
       if (!t?.manual) return json(404);
-      if (match![2] === "start") return json(t.start() ? 200 : 409);
+      if (match![2] === "start") return json((await t.start()) ? 200 : 409);
       if (!validDeck(data.deck)) return json(400);
-      t.nextDeck = data.deck;
+      await t.setDeck(data.deck);
       json(200);
     } catch {
       return json(400);
@@ -116,6 +119,14 @@ export function createApp(
   const sockets = new Map<string, WebSocket>();
   ws.on("connection", (socket, req) => {
     socket.on("error", () => socket.terminate());
+    if (stopping) return socket.terminate();
+    let lastPong = Date.now();
+    socket.on("pong", () => (lastPong = Date.now()));
+    const heartbeat = setInterval(() => {
+      if (Date.now() - lastPong >= 60000) socket.terminate();
+      else socket.ping();
+    }, 15000);
+    socket.on("close", () => clearInterval(heartbeat));
     const token =
       new URL(req.url!, "http://localhost").searchParams.get("token") ?? "";
     const found = store.findSeat(token);
@@ -124,6 +135,7 @@ export function createApp(
     sockets.get(token)?.close(4001);
     sockets.set(token, socket);
     const send = (data: unknown) => {
+      if (socket.bufferedAmount > 256 * 1024) return socket.terminate();
       if (socket.readyState === WebSocket.OPEN)
         socket.send(JSON.stringify(data));
     };
@@ -135,7 +147,7 @@ export function createApp(
         t.listeners.delete(seat);
       }
     });
-    socket.on("message", (raw) => {
+    socket.on("message", async (raw) => {
       if (sockets.get(token) !== socket) return;
       let action: unknown;
       try {
@@ -143,10 +155,16 @@ export function createApp(
       } catch {
         action = null;
       }
-      const code = t.receive(seat, action);
+      const code = await t.receive(seat, action);
       if (code) send({ type: "error", code, message: code });
     });
   });
-  server.on("close", () => store.stop());
-  return server;
+  return Object.assign(server, {
+    async shutdown() {
+      stopping = true;
+      for (const socket of ws.clients) socket.terminate();
+      await store.stop();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  });
 }

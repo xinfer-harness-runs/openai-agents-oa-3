@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { Game, allowed, type State } from "./rules/game.js";
 import { deck, hint } from "./rules/cards.js";
 
-interface Settings {
+export interface Settings {
   seats: string[];
   levels?: string[];
   levelTeam?: number;
@@ -34,37 +34,103 @@ function shuffle() {
   }
   return cards;
 }
+
+export interface Snapshot {
+  id: string;
+  matchId: string;
+  settings: Settings;
+  manual: boolean;
+  tokens: (string | null)[];
+  game: Game;
+  nextDeck?: string[];
+  timeout: Timeout | null;
+}
 export class Table {
-  readonly id = randomUUID();
-  readonly matchId = randomUUID();
-  readonly tokens: (string | null)[];
   readonly listeners = new Map<number, (state: View) => void>();
-  private game: Game;
-  private timeout: Timeout | null = null;
   private timers = new Map<number, NodeJS.Timeout>();
   private deadline = 0;
-  private clock: number;
-  nextDeck?: string[];
+  private tail = Promise.resolve();
+  private stopped = false;
+  static initial(settings: Settings, manual: boolean): Snapshot {
+    return {
+      settings,
+      manual,
+      id: randomUUID(),
+      matchId: randomUUID(),
+      tokens: settings.seats.map((kind) =>
+        kind === "bot" ? null : randomUUID(),
+      ),
+      game: new Game(settings.levels, settings.levelTeam),
+      nextDeck: settings.deck,
+      timeout: null,
+    };
+  }
   constructor(
-    private settings: Settings,
-    readonly manual: boolean,
+    private current: Snapshot,
+    private save: (next: Snapshot) => Promise<void>,
   ) {
-    this.tokens = settings.seats.map((kind) =>
-      kind === "bot" ? null : randomUUID(),
+    current.game = Object.assign(new Game(), current.game);
+  }
+  get id() {
+    return this.current.id;
+  }
+  get matchId() {
+    return this.current.matchId;
+  }
+  get tokens() {
+    return this.current.tokens;
+  }
+  get manual() {
+    return this.current.manual;
+  }
+  private get settings() {
+    return this.current.settings;
+  }
+  private get clock() {
+    return this.settings.clockSeconds ?? 30;
+  }
+  private get game() {
+    return this.current.game;
+  }
+  // Serialize writes per table. Readers only see the last committed version.
+  private enqueue<T>(operation: (next: Snapshot) => Promise<T>) {
+    const job = this.tail.then(() => {
+      const next = structuredClone(this.current);
+      next.game = Object.assign(new Game(), next.game);
+      return operation(next);
+    });
+    this.tail = job.then(
+      () => {},
+      (err) => console.error(err),
     );
-    this.game = new Game(settings.levels, settings.levelTeam);
-    this.clock = settings.clockSeconds ?? 30;
-    this.nextDeck = settings.deck;
+    return job;
+  }
+  setDeck(deck: string[]) {
+    return this.enqueue(async (next) => {
+      next.nextDeck = deck;
+      await this.save(next);
+      this.current = next;
+    });
   }
   start() {
-    if (!["waiting", "handOver"].includes(this.game.state.phase)) return false;
-    this.game.start(
-      this.nextDeck ?? shuffle(),
-      this.settings.firstLeader ?? randomInt(4),
-    );
-    this.nextDeck = undefined;
-    this.changed(null);
-    return true;
+    return this.enqueue(async (next) => {
+      if (!["waiting", "handOver"].includes(next.game.state.phase))
+        return false;
+      next.game.start(
+        next.nextDeck ?? shuffle(),
+        this.settings.firstLeader ?? randomInt(4),
+      );
+      delete next.nextDeck;
+      next.timeout = null;
+      await this.save(next);
+      this.current = next;
+      this.changed();
+      return true;
+    });
+  }
+  resume() {
+    this.current.timeout = null;
+    this.changed();
   }
   view(seat: number): View {
     const s = this.game.state,
@@ -78,7 +144,7 @@ export class Table {
       seat,
       hand,
       cardsLeft: this.game.hands.map((h) => h.length),
-      timeout: this.timeout,
+      timeout: this.current.timeout,
       clockSeconds: this.clock,
       remainingMs: Math.max(0, this.deadline - Date.now()),
       eligible:
@@ -88,28 +154,47 @@ export class Table {
       displayName: this.settings.displayName,
     };
   }
-  receive(seat: number, action: unknown, timeout: Timeout | null = null) {
-    const before = this.game.state.phase;
-    const code = this.game.act(seat, action);
-    if (code) return code;
-    const sameExchange =
-      (before === "tribute" || before === "returnTribute") &&
-      before === this.game.state.phase;
-    if (sameExchange) {
-      clearTimeout(this.timers.get(seat));
-      this.timers.delete(seat);
-    }
-    this.changed(timeout, sameExchange);
+
+  receive(
+    seat: number,
+    action: unknown,
+    timeout: Timeout | null = null,
+    timer?: NodeJS.Timeout,
+  ) {
+    return this.enqueue(async (next) => {
+      if (timer && this.timers.get(seat) !== timer) return;
+      const before = next.game.state.phase;
+      if (timeout?.action !== "wait") {
+        const code = next.game.act(seat, action);
+        if (code) return code;
+      }
+      next.timeout = timeout;
+      await this.save(next);
+      this.current = next;
+      const same =
+        (before === "tribute" || before === "returnTribute") &&
+        before === next.game.state.phase;
+      if (same) {
+        clearTimeout(this.timers.get(seat));
+        this.timers.delete(seat);
+      }
+      this.changed(same || timeout?.action === "wait");
+    });
   }
   stop() {
+    this.stopped = true;
+    this.clear();
+    return this.tail;
+  }
+  private clear() {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
   }
-  private changed(timeout: Timeout | null, continueClock = false) {
-    this.timeout = timeout;
+  private changed(continueClock = false) {
+    if (this.stopped) return;
     const s = this.game.state;
     if (!continueClock) {
-      this.stop();
+      this.clear();
       this.deadline = s.pending.length ? Date.now() + 1000 * this.clock : 0;
     }
     for (const [seat, send] of this.listeners) send(this.view(seat));
@@ -135,8 +220,12 @@ export class Table {
   private automate(v: View, bot: boolean) {
     const { seat, phase } = v;
     if (phase === "play" && !bot && !v.trick.top) {
-      this.timeout = { seat, action: "wait" };
-      for (const [i, send] of this.listeners) send(this.view(i));
+      void this.receive(
+        seat,
+        null,
+        { seat, action: "wait" },
+        this.timers.get(seat),
+      );
       return;
     }
     const cards =
@@ -147,31 +236,11 @@ export class Table {
           ? { type: "play", cards }
           : { type: "pass" }
         : { type: phase, card: v.eligible[0] };
-    this.receive(seat, action, bot ? null : { seat, action: action.type });
-  }
-}
-export interface Store {
-  add(t: Table): void;
-  get(id: string): Table | undefined;
-  findSeat(token: string): [Table, number] | undefined;
-  stop(): void;
-}
-export class MemoryStore implements Store {
-  private tables = new Map<string, Table>();
-  private seats = new Map<string, [Table, number]>();
-  add(t: Table) {
-    this.tables.set(t.id, t);
-    t.tokens.forEach((token, i) => {
-      if (token) this.seats.set(token, [t, i]);
-    });
-  }
-  get(id: string) {
-    return this.tables.get(id);
-  }
-  findSeat(token: string) {
-    return this.seats.get(token);
-  }
-  stop() {
-    for (const t of this.tables.values()) t.stop();
+    this.receive(
+      seat,
+      action,
+      bot ? null : { seat, action: action.type },
+      this.timers.get(seat),
+    );
   }
 }
