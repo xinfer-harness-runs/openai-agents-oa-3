@@ -8,7 +8,8 @@ import {
   beforeEach,
   afterEach,
 } from "vitest";
-import { base, table, start } from "../fixture";
+import { vi } from "vitest";
+import { base, table, start, credentials, mail } from "../fixture";
 let browser: Browser, page: Page;
 beforeAll(async () => {
   browser = await chromium.launch();
@@ -40,7 +41,10 @@ test.each([1280, 390])("home and guide at %i pixels", async (width) => {
           .length,
     ),
   ).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Sign up" }).click();
   await page.getByRole("textbox", { name: "Display name" }).fill("Jo");
+  await page.goto(base);
+  await page.getByRole("link", { name: "Sign in" }).waitFor();
   expect(
     await page
       .getByRole("heading")
@@ -66,7 +70,16 @@ const status = (name: string) =>
   page.getByRole("status", { name, exact: true });
 test("practice starts from home with a visible hand", async () => {
   await page.goto(base);
+  const { email, password } = credentials();
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("textbox", { name: "Display name" }).fill("River");
+  await button("Sign up").click();
+  await button("Sign in").waitFor();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await button("Sign in").click();
   await button("Start a table with three bots").click();
   await region("your hand").waitFor();
   expect(await region("your hand").getByRole("button").count()).toBe(27);
@@ -236,5 +249,34 @@ test("ten-card bomb stays readable on phone and desktop", async () => {
       );
       expect(boxes[i].right).toBeLessThanOrEqual(bounds.x + bounds.width);
     }
+  }
+});
+test("email confirmation and password reset on a bilingual phone", async () => {
+  vi.stubEnv("EMAIL_PROVIDER", "test");
+  try {
+    const { email, password } = credentials();
+    const code = async () => (await mail(email)).at(-1).text.match(/\d{6}/)[0];
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + "/signup");
+    await button("中文").click();
+    await page.getByLabel("邮箱").fill(email);
+    await page.getByLabel("密码").fill(password);
+    await page.getByLabel("昵称").fill("乔");
+    await button("注册").click();
+    await button("确认").waitFor();
+    await page.getByLabel("验证码").fill(await code());
+    await button("确认").click();
+    await page.getByRole("link", { name: "忘记密码？" }).click();
+    await button("English").click();
+    await page.getByLabel("Email").fill(email);
+    await button("Send code").click();
+    await button("Reset password").waitFor();
+    await page.getByLabel("Code").fill(await code());
+    await page.getByLabel("New password").fill("changed888");
+    await button("Reset password").click();
+    await button("Sign in").waitFor();
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+  } finally {
+    vi.unstubAllEnvs();
   }
 });

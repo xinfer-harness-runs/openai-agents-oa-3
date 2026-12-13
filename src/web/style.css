@@ -276,3 +276,68 @@ article h2 {
 :lang(zh-CN):is(h1, h2, .brand) {
   font-family: Georgia, "Noto Sans SC Variable", serif;
 }
+.entry,
+.links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.entry .gold {
+  padding: 15px 48px;
+  border-radius: 9px;
+  text-decoration: none;
+}
+.controls {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 360px);
+}
+.controls button {
+  height: 50px;
+}
+.sheet {
+  width: min(500px, calc(100% - 28px));
+  margin: clamp(24px, 7vh, 72px) auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--felt);
+  border-radius: 16px;
+  padding: clamp(22px, 4vw, 38px);
+  box-shadow:
+    0 14px 36px #26382f10,
+    0 3px 8px #26382f07;
+}
+.sheet h1 {
+  font-size: clamp(36px, 5vw, 46px);
+  letter-spacing: -0.035em;
+  margin-bottom: 24px;
+}
+.sheet form {
+  width: 100%;
+}
+.sheet input {
+  background: white;
+  margin: 7px 0 18px;
+}
+.sheet input:focus {
+  outline: 2px solid var(--felt);
+}
+.sheet button {
+  min-height: 46px;
+}
+.sheet [role="alert"] {
+  color: #9a3829;
+}
+.links {
+  justify-content: space-between;
+  font-size: 14px;
+  margin-top: 22px;
+}
+.check {
+  margin: 0 0 14px;
+}
+button:disabled {
+  cursor: default;
+}

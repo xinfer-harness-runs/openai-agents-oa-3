@@ -21,3 +21,5 @@ Decisions made while building, newest last. For each: the date, the decision, an
 - 2026-12-13. Use a locked lobby row to allocate seats and start the game with the same seat tokens. GET /api/tables/<id> gives members and invitees a lobby view with only their own token. Store every invitation for the rolling email limit and group by table for the newest-first list. Use current ratings under ordered row locks at settlement, so concurrent finishes cannot overwrite each other.
 
 - 2026-12-13. Count the AI delay toward the turn clock. Treat an unconfigured model, provider failure or malformed answer like an illegal move to keep play moving. A pending timer identifies the exact turn, so stale work cannot act in a later trick.
+
+- 2026-12-13. Group 2 moves display name entry from home to sign-up. Exercise that input on the new page in the group 1 browser journeys and sign in before practice, preserving the layout and table checks. After registration or password reset, direct the player to sign-in. Keep the bearer token in browser storage for reloads and invitation links.

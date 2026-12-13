@@ -78,7 +78,12 @@ export async function createApp(
           );
           return res.end(data);
         }
-        if (path === "/" || path === "/about" || path.startsWith("/play/")) {
+        if (
+          ["/", "/about", "/signup", "/signin", "/forgot-password"].includes(
+            path,
+          ) ||
+          path.startsWith("/play/")
+        ) {
           res.setHeader("Content-Type", "text/html; charset=utf-8");
           return res.end(
             '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guandan</title><link rel="stylesheet" href="/main.css"></head><body><div id="root"></div><script src="/main.js"></script></body></html>',

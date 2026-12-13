@@ -1,3 +1,4 @@
+import { Account, Controls, type Config } from "./Account.js";
 import { Play } from "./Play.js";
 import "@fontsource-variable/noto-sans-sc";
 import { useState, useEffect } from "react";
@@ -72,7 +73,6 @@ function Fan() {
   );
 }
 function Home({ zh }: { zh: boolean }) {
-  const [failed, fail] = useState(false);
   return (
     <main className="home">
       <Fan />
@@ -84,50 +84,19 @@ function Home({ zh }: { zh: boolean }) {
             ? "四人两队的升级牌局。与三位机器人同桌，从2一路打到A。"
             : "A partnership card game. Play from two to ace with three bots at your table."}
         </p>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              const res = await fetch("/api/practice", {
-                method: "POST",
-                body: JSON.stringify(
-                  Object.fromEntries(new FormData(e.currentTarget)),
-                ),
-              });
-              if (!res.ok) throw Error();
-              const { tableId, seatToken } = await res.json();
-              location.assign("/play/" + tableId + "?token=" + seatToken);
-            } catch {
-              fail(true);
-            }
-          }}
-        >
-          <label>
-            {zh ? "昵称" : "Display name"}
-            <input name="displayName" maxLength={32} />
-          </label>
-          <button className="gold">
-            {zh ? "和三个机器人开一桌" : "Start a table with three bots"}
-          </button>
-          {failed && (
-            <p>
-              {zh
-                ? "开桌失败，请重试。"
-                : "Could not start the table. Please try again."}
-            </p>
-          )}
-        </form>
+        <Controls zh={zh} />
       </div>
     </main>
   );
 }
 function App() {
   const [zh, set] = useState(localStorage.language === "zh-CN");
-  const [label, build] = useState("");
+  const [config, build] = useState<Config>();
+  const label = config?.label.toLowerCase();
   useEffect(() => {
     fetch("/config")
       .then((r) => r.json())
-      .then((v) => build(v.label.toLowerCase()));
+      .then(build);
   }, []);
   useEffect(() => {
     document.documentElement.lang = localStorage.language = zh ? "zh-CN" : "en";
@@ -144,7 +113,11 @@ function App() {
         <a href="/about">{zh ? "关于" : "About"}</a>
         <button onClick={() => set(!zh)}>{zh ? "English" : "中文"}</button>
       </nav>
-      {location.pathname === "/about" ? (
+      {["/signin", "/signup", "/forgot-password"].includes(
+        location.pathname,
+      ) ? (
+        config && <Account zh={zh} config={config} />
+      ) : location.pathname === "/about" ? (
         <About zh={zh} />
       ) : location.pathname.startsWith("/play/") ? (
         <Play zh={zh} />
