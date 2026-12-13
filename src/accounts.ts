@@ -44,11 +44,27 @@ export type Reply = (status: number, data?: unknown) => void;
 export const normalize = (email: unknown) =>
   typeof email === "string" ? email.trim().toLowerCase() : "";
 export class Accounts {
-  readonly messages: { to: string; subject: string; text: string }[] = [];
+  async mail(to: string) {
+    return (
+      await this.store.db.query(
+        "select message from test_mail where recipient=$1 order by seq",
+        [to],
+      )
+    ).rows.map((r) => r.message);
+  }
   constructor(private store: Store) {}
-  async send(to: string, subject: string, text: string) {
+  async send(
+    to: string,
+    subject: string,
+    text: string,
+    db: import("pg").PoolClient | import("pg").Pool = this.store.db,
+  ) {
     const message = { to, subject, text };
-    if (process.env.EMAIL_PROVIDER === "test") this.messages.push(message);
+    if (process.env.EMAIL_PROVIDER === "test")
+      await db.query("insert into test_mail(recipient,message) values($1,$2)", [
+        to,
+        message,
+      ]);
     else if (process.env.EMAIL_PROVIDER === "smtp") {
       const transport = nodemailer.createTransport(process.env.SMTP_URL!);
       await transport.sendMail({ ...message, from: process.env.EMAIL_FROM });

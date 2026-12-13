@@ -1,3 +1,5 @@
+import { Load } from "./load.js";
+import { hostname } from "node:os";
 import pg from "pg";
 import { Table, type Settings, type Snapshot } from "./table.js";
 
@@ -23,9 +25,28 @@ export class Store {
       client.release();
     }
   }
+  readonly load = new Load();
+  readonly copy = process.env.COPY_NAME || hostname();
+  private timer?: NodeJS.Timeout;
+  health() {
+    return {
+      ok: true,
+      copy: this.copy,
+      cpu: this.load.cpu,
+      memory: this.load.memory,
+      tables: this.tables.size,
+    };
+  }
   async init() {
-    await this.db.query(
-      `create table if not exists games(id text primary key, snapshot jsonb not null);
+    await this.transaction(async (db) => {
+      await db.query("select pg_advisory_xact_lock(982321)");
+      if (
+        (await db.query("select to_regclass('test_mail') as installed")).rows[0]
+          .installed
+      )
+        return;
+      await db.query(
+        `create table test_mail(seq bigserial primary key,recipient text, message jsonb);create table if not exists games(id text primary key, snapshot jsonb not null);
  create table if not exists players(
  id text primary key,email text unique not null,password text not null,name text not null,
  confirmed boolean not null,rating integer not null default 1500,
@@ -36,7 +57,9 @@ export class Store {
  alter table rooms add column if not exists voice boolean not null default false;
  create table if not exists invitations(seq bigserial primary key,room text references rooms(id),guest text references players(id),sent timestamptz);
  create unique index if not exists match_ids on games((snapshot->>'matchId'))`,
-    );
+      );
+    });
+    this.timer = setInterval(() => this.load.update(), 500);
     const { rows } = await this.db.query("select snapshot from games");
     for (const { snapshot } of rows) this.attach(snapshot);
   }
@@ -123,6 +146,7 @@ export class Store {
     return this.seats.get(token);
   }
   async stop() {
+    clearInterval(this.timer);
     await Promise.all([...this.tables.values()].map((t) => t.stop()));
     await this.db.end();
   }

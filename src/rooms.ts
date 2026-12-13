@@ -165,6 +165,7 @@ export class Rooms {
                 origin +
                 "/tables/" +
                 id,
+              db,
             );
           }
           await db.query(

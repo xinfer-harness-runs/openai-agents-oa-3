@@ -42,7 +42,7 @@ export async function createApp(
       if (req.method === "GET") {
         if (/^\/api\/(tables\/|matches\/|invitations$)/.test(path))
           return await rooms.read(path, user, json);
-        if (path === "/health") return json(200, { ok: true });
+        if (path === "/health") return json(200, store.health());
         if (path === "/config")
           return json(200, {
             label,
@@ -53,10 +53,7 @@ export async function createApp(
           const email = normalize(
             new URL(req.url!, "http://localhost").searchParams.get("to"),
           );
-          return json(
-            200,
-            accounts.messages.filter((m) => m.to === email),
-          );
+          return json(200, await accounts.mail(email));
         }
         if (path.startsWith("/api/users/")) {
           const profile = (
