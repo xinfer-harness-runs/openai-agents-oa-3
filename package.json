@@ -33,6 +33,7 @@
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
     "v8-to-istanbul": "^9.3.0",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "yaml": "^2.9.1"
   }
 }

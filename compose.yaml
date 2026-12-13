@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-guandan}
+      POSTGRES_DB: guandan
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "guandan", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  server:
+    build: .
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-guandan}@db:5432/guandan
+      TEST_MODE: "0"
+      BUILD_LABEL: ${BUILD_LABEL:-}
+      AI_MODEL: ${AI_MODEL:-fake}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      SMTP_URL: ${SMTP_URL:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+  proxy:
+    build: .
+    command: ["node", "dist/gateway.js"]
+    restart: unless-stopped
+    depends_on: [server]
+    environment:
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  data:

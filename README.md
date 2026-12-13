@@ -35,3 +35,7 @@ With `DATABASE_URL` set, run `pnpm exec playwright install chromium` once, then 
 The suite builds the app, runs rule, database and browser tests, and writes
 `coverage/coverage-summary.json`. See [the interfaces](docs/spec.md#4-the-fixed-interfaces)
 for the HTTP and WebSocket calls used by external players.
+
+## Multiple copies
+
+Run `docker compose up` and open http://localhost:8080. See [the deployment guide](DEPLOY.md) for HTTPS, scaling and upgrades. Without Docker, after the local install and build above, use `PORT=8080 pnpm start:cluster` with DATABASE_URL set. The launcher prints the proxy address and the two local server addresses and process IDs.
