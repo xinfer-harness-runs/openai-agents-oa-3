@@ -76,9 +76,9 @@ update replicas set cpu=1 where copy='local-1'`);
     const path = "/test/tables/" + t.tableId;
     expect(await call(proxy, path)).toEqual({ copy: "local-2" });
     await call(a.base, path + "/start", {});
-    function connect(base: string, seat: number) {
+    function connect(base: string, seat: number, table = t) {
       const ws = new WebSocket(
-        base.replace("http", "ws") + "/ws?token=" + t.seatTokens[seat],
+        base.replace("http", "ws") + "/ws?token=" + table.seatTokens[seat],
       );
       sockets.push(ws);
       return ws;
@@ -97,21 +97,63 @@ update replicas set cpu=1 where copy='local-1'`);
     const [moved, follower] = await Promise.all([state(lead), state(other)]);
     expect(follower.turn).toBe(1);
     expect(Date.now() - before).toBeLessThan(1000);
+    // Force a probe through an endpoint that has just stopped answering.
+    const stale = once(other, "close");
+    const late: unknown[] = [];
+    other.on("message", (m) => late.push(m));
+    process.kill(b.pid, "SIGSTOP");
+    other.send(JSON.stringify({ type: "pass" }));
+    const probe = await fetch(proxy + "/health?copy=local-2", {
+      signal: AbortSignal.timeout(2200),
+    });
+    expect((await probe.json()).copy).toBe("local-1");
+    await expect
+      .poll(
+        async () => (await fetch(a.base + path).then((r) => r.json())).copy,
+        { timeout: 10000 },
+      )
+      .toBe("local-1");
+    process.kill(b.pid, "SIGCONT");
+    await stale;
+    expect(late).toEqual([]);
+    expect((await state(connect(a.base, 1))).turn).toBe(1);
+    await expect
+      .poll(
+        async () =>
+          await fetch(b.base + "/health")
+            .then((r) => r.ok)
+            .catch(() => false),
+        { timeout: 5000 },
+      )
+      .toBe(true);
+    const next = await call(
+      proxy,
+      "/test/tables",
+      { seats: Array(4).fill("open"), firstLeader: 0 },
+      "",
+      201,
+    );
+    const nextPath = "/test/tables/" + next.tableId;
+    await call(proxy, nextPath + "/start", {});
+    const playing = connect(proxy, 0, next);
+    const deal = await state(playing);
+    playing.send(JSON.stringify({ type: "play", cards: [deal.hand[0]] }));
+    const played = await state(playing);
     process.kill(b.pid, "SIGKILL");
     const killed = Date.now();
     await expect
       .poll(
         async () =>
           (
-            await fetch(proxy + path)
+            await fetch(proxy + nextPath)
               .then((r) => r.json())
               .catch(() => ({}))
           ).copy,
         { timeout: 12000, interval: 100 },
       )
       .toBe("local-1");
-    const restored = await state(connect(proxy, 0));
-    expect(restored).toMatchObject({ turn: 1, hand: moved.hand });
+    const restored = await state(connect(proxy, 0, next));
+    expect(restored).toMatchObject({ turn: 1, hand: played.hand });
     expect(restored.remainingMs).toBeGreaterThan(28000);
     expect(Date.now() - killed).toBeLessThan(15000);
     expect(

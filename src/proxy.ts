@@ -57,7 +57,7 @@ export function proxy(local?: string[]) {
           if (
             retry &&
             incoming.statusCode === 503 &&
-            !incoming.headers["content-type"]
+            incoming.headers["x-draining"] === "1"
           ) {
             incoming.resume();
             return fallback();
@@ -74,10 +74,14 @@ export function proxy(local?: string[]) {
         res.end();
       }
       upstream.on("error", (err: NodeJS.ErrnoException) => {
+        if (res.headersSent) return res.destroy();
         if (err.code === "ECONNREFUSED" || req.method === "GET")
           return fallback();
         res.destroy();
       });
+      upstream.setTimeout(req.method === "GET" ? 1000 : 30000, () =>
+        upstream.destroy(Error("Upstream timeout")),
+      );
       upstream.end(Buffer.concat(chunks));
     };
     send(address, true);

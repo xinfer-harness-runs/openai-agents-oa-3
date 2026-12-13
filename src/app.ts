@@ -28,7 +28,10 @@ export async function createApp(
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
-    if (stopping || !store.active) return json(503);
+    if (stopping || !store.active) {
+      res.setHeader("X-Draining", "1");
+      return json(503);
+    }
     if (path.startsWith("/test/") && !testMode) return json(404);
     try {
       const publicApi =
