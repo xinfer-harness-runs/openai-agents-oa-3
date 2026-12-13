@@ -207,7 +207,7 @@ export class Table {
     if (s.phase === "handOver" && !this.manual)
       this.timers.set(
         -1,
-        setTimeout(() => this.start(), 5000),
+        setTimeout(() => this.start().catch(() => this.stop()), 5000),
       );
     for (const seat of s.pending) {
       if (this.timers.has(seat)) continue;
@@ -217,7 +217,10 @@ export class Table {
         : this.clock * 1000;
       this.timers.set(
         seat,
-        setTimeout(() => this.automate(this.view(seat), bot), delay),
+        setTimeout(
+          () => this.automate(this.view(seat), bot).catch(() => this.stop()),
+          delay,
+        ),
       );
     }
   }
@@ -226,7 +229,7 @@ export class Table {
   private async automate(v: View, bot: boolean) {
     const { seat, phase } = v;
     if (phase === "play" && !bot && !v.trick.top) {
-      void this.receive(
+      await this.receive(
         seat,
         null,
         { seat, action: "wait" },

@@ -78,15 +78,18 @@ export class Rooms {
       if (data.private !== true) return reply(400);
       const tableId = randomUUID(),
         host = member(user);
-      await this.store.db.query(
-        "insert into rooms(id,creator,seats,voice) values($1,$2,$3,$4)",
-        [
-          tableId,
-          user.id,
-          JSON.stringify([host, null, null, null]),
-          data.roomVoice !== false,
-        ],
-      );
+      await this.store.transaction(async (db) => {
+        await this.store.place(db, tableId);
+        await db.query(
+          "insert into rooms(id,creator,seats,voice) values($1,$2,$3,$4)",
+          [
+            tableId,
+            user.id,
+            JSON.stringify([host, null, null, null]),
+            data.roomVoice !== false,
+          ],
+        );
+      });
       return reply(201, { tableId, seat: 0, seatToken: host.token });
     }
     const route = path.match(
@@ -198,7 +201,7 @@ export class Rooms {
         return [200];
       },
     );
-    if (game) this.store.attach(game);
+    if (game) await this.store.local(game.id);
     reply(...result);
   }
 }

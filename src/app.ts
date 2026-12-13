@@ -4,7 +4,8 @@ import { Accounts, emailEnabled, siteKey, normalize } from "./accounts.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { WebSocketServer, WebSocket } from "ws";
-import { Store } from "./store.js";
+import { tunnel } from "./tunnel.js";
+import { Store, Busy } from "./store.js";
 import { deck, ranks } from "./rules/cards.js";
 
 const validDeck = (cards: unknown) =>
@@ -27,7 +28,7 @@ export async function createApp(
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
-    if (stopping) return json(503);
+    if (stopping || !store.active) return json(503);
     if (path.startsWith("/test/") && !testMode) return json(404);
     try {
       const publicApi =
@@ -42,7 +43,11 @@ export async function createApp(
       if (req.method === "GET") {
         if (/^\/api\/(tables\/|matches\/|invitations$)/.test(path))
           return await rooms.read(path, user, json);
-        if (path === "/health") return json(200, store.health());
+        if (path === "/health") return json(200, await store.health());
+        if (/^\/test\/tables\/[^/]+$/.test(path)) {
+          const owner = await store.owner(path.slice(13));
+          return owner ? json(200, { copy: owner.copy }) : json(404);
+        }
         if (path === "/config")
           return json(200, {
             label,
@@ -173,72 +178,121 @@ export async function createApp(
         });
       }
       const match = path.match(/^\/test\/tables\/([^/]+)\/(deck|start)$/);
-      const t = match && store.get(match[1]);
+      if (!match) return json(404);
+      const owner = await store.owner(match[1]);
+      if (owner && owner.node !== store.node) {
+        const result = await fetch("http://" + owner.address + path, {
+          method: "POST",
+          body,
+          signal: AbortSignal.timeout(3000),
+        });
+        return json(result.status, await result.json());
+      }
+      const t = await store.local(match[1]);
       if (!t?.manual) return json(404);
       if (match![2] === "start") return json((await t.start()) ? 200 : 409);
       if (!validDeck(data.deck)) return json(400);
       await t.setDeck(data.deck);
       json(200);
-    } catch {
+    } catch (error) {
+      if (error instanceof Busy)
+        return json(503, {
+          error: "busy",
+          message: "All servers are busy. Please try again shortly.",
+        });
       return json(400);
     }
   });
   const voice = new VoiceRelay(store);
-  const ws = new WebSocketServer({ server, maxPayload: 65536 });
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 65536 });
   const sockets = new Map<string, WebSocket>();
-  ws.on("connection", (socket, req) => {
-    socket.on("error", () => socket.terminate());
-    if (stopping) return socket.terminate();
-    let lastPong = Date.now();
-    socket.on("pong", () => (lastPong = Date.now()));
-    const heartbeat = setInterval(() => {
-      if (Date.now() - lastPong >= 60000) socket.terminate();
-      else socket.ping();
-    }, 15000);
-    socket.on("close", () => clearInterval(heartbeat));
-    const url = new URL(req.url!, "http://localhost");
-    const token = url.searchParams.get("token") ?? "";
-    if (url.pathname === "/voice") {
-      void voice
-        .join(socket, url.searchParams.get("id") ?? "", token)
-        .catch(() => socket.terminate());
-      return;
+
+  const upgrades = new Set<import("node:stream").Duplex>();
+  store.onLoss = () => {
+    for (const client of upgrades) client.destroy();
+    for (const socket of ws.clients) socket.terminate();
+  };
+  server.on("upgrade", async (req, client, head) => {
+    upgrades.add(client);
+    client.on("close", () => upgrades.delete(client));
+    client.on("error", () => client.destroy());
+    try {
+      if (!store.active) return client.destroy();
+      const url = new URL(req.url!, "http://localhost");
+      const token = url.searchParams.get("token") ?? "";
+      const id =
+        url.pathname === "/voice"
+          ? url.searchParams.get("id")
+          : await store.seat(token);
+      const owner = id && (await store.owner(id));
+      if (owner && owner.node !== store.node)
+        return tunnel(req, client, head, owner.address);
+      const table =
+        id && owner && url.pathname === "/ws"
+          ? await store.local(id)
+          : undefined;
+      if (!store.active || client.destroyed) return client.destroy();
+      ws.handleUpgrade(req, client, head, (socket) => {
+        socket.on("error", () => socket.terminate());
+        if (stopping) return socket.terminate();
+        let lastPong = Date.now();
+        socket.on("pong", () => (lastPong = Date.now()));
+        const heartbeat = setInterval(() => {
+          if (Date.now() - lastPong >= 60000) socket.terminate();
+          else socket.ping();
+        }, 15000);
+        socket.on("close", () => clearInterval(heartbeat));
+        if (url.pathname === "/voice") {
+          void voice
+            .join(socket, url.searchParams.get("id") ?? "", token)
+            .catch(() => socket.terminate());
+          return;
+        }
+        if (url.pathname !== "/ws") return socket.close(4003);
+        const t = table;
+        if (id && !owner) return socket.terminate();
+        if (!t) return socket.close(4003);
+        const seat = t.tokens.indexOf(token);
+        if (seat < 0) return socket.close(4003);
+        sockets.get(token)?.close(4001);
+        sockets.set(token, socket);
+        const send = (data: unknown) => {
+          if (!store.active || socket.bufferedAmount > 256 * 1024)
+            return socket.terminate();
+          if (socket.readyState === WebSocket.OPEN)
+            socket.send(JSON.stringify(data));
+        };
+        t.listeners.set(seat, send);
+        send(t.view(seat));
+        socket.on("close", () => {
+          if (sockets.get(token) === socket) {
+            sockets.delete(token);
+            t.listeners.delete(seat);
+          }
+        });
+        socket.on("message", async (raw) => {
+          if (!store.active || sockets.get(token) !== socket) return;
+          let action: unknown;
+          try {
+            action = JSON.parse(raw.toString());
+          } catch {
+            action = null;
+          }
+          const code = await t.receive(seat, action).catch(() => {
+            socket.terminate();
+          });
+          if (code) send({ type: "error", code, message: code });
+        });
+      });
+    } catch {
+      client.destroy();
     }
-    if (url.pathname !== "/ws") return socket.close(4003);
-    const found = store.findSeat(token);
-    if (!found) return socket.close(4003);
-    const [t, seat] = found;
-    sockets.get(token)?.close(4001);
-    sockets.set(token, socket);
-    const send = (data: unknown) => {
-      if (socket.bufferedAmount > 256 * 1024) return socket.terminate();
-      if (socket.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify(data));
-    };
-    t.listeners.set(seat, send);
-    send(t.view(seat));
-    socket.on("close", () => {
-      if (sockets.get(token) === socket) {
-        sockets.delete(token);
-        t.listeners.delete(seat);
-      }
-    });
-    socket.on("message", async (raw) => {
-      if (sockets.get(token) !== socket) return;
-      let action: unknown;
-      try {
-        action = JSON.parse(raw.toString());
-      } catch {
-        action = null;
-      }
-      const code = await t.receive(seat, action);
-      if (code) send({ type: "error", code, message: code });
-    });
   });
   return Object.assign(server, {
     async shutdown(drainMs = 0) {
       stopping = true;
-      for (const socket of ws.clients) socket.terminate();
+      store.onLoss();
+      server.closeAllConnections();
       await store.stop();
       if (drainMs) await new Promise((resolve) => setTimeout(resolve, drainMs));
       await new Promise<void>((resolve) => server.close(() => resolve()));
