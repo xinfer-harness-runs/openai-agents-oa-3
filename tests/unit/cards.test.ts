@@ -43,3 +43,8 @@ test("highest reading and bomb ladder", () => {
   }
   expect(hint(["3D", "5H", "4C"], "5", play("3C 3D"))).toHaveLength(2);
 });
+
+test("wild hearts may stand for a jack in groups and runs", () => {
+  expect(read(["5H", "JS"], "5")?.kind).toBe("pair");
+  expect(read(["10S", "5H", "QS", "KS", "AS"], "5")?.kind).toBe("flush");
+});

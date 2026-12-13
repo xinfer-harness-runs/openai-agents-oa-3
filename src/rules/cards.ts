@@ -70,7 +70,7 @@ function pick(hand: string[], level: string, p: Pattern) {
     let i = pool.findIndex(
       (c) => c !== wild && rank(c) === r && (!p.suit || c.endsWith(p.suit)),
     );
-    if (i < 0 && !r.endsWith("J")) i = pool.indexOf(wild);
+    if (i < 0 && r !== "SJ" && r !== "BJ") i = pool.indexOf(wild);
     if (i < 0) return;
     cards.push(pool.splice(i, 1)[0]);
   }
